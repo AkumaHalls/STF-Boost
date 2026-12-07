@@ -10,6 +10,7 @@ const bcrypt = require('bcryptjs');
 const { MercadoPagoConfig, Preference } = require('mercadopago');
 const geoip = require('geoip-lite');
 const helmet = require('helmet');
+const compression = require('compression');
 const cors = require('cors');
 const rateLimit = require('express-rate-limit');
 const SteamUser = require('steam-user');
@@ -59,13 +60,15 @@ if (process.env.NODE_ENV !== 'test' && (!MONGODB_URI || !ADMIN_PASSWORD || !MP_A
 
 app.set('trust proxy', 1);
 app.disable('x-powered-by');
+// Fase 1: comprime HTML/CSS/JS/JSON (gzip) — reduz o transfer e melhora LCP/FCP.
+app.use(compression());
 app.use(helmet({
     contentSecurityPolicy: {
         directives: {
             defaultSrc: ["'self'"],
             scriptSrc: ["'self'", "'unsafe-inline'", "akuma-labs.duckdns.org", "https://*.mercadopago.com"],
-            styleSrc: ["'self'", "'unsafe-inline'", "fonts.googleapis.com"],
-            fontSrc: ["'self'", "fonts.gstatic.com"],
+            styleSrc: ["'self'", "'unsafe-inline'"],
+            fontSrc: ["'self'"],
             imgSrc: ["'self'", "data:", "https:"],
             connectSrc: ["'self'", "https://api.mercadopago.com", "https://api.ipify.org", "akuma-labs.duckdns.org"],
             frameSrc: ["'self'", "https://*.mercadopago.com.br", "https://*.mercadopago.com"]
@@ -1245,7 +1248,10 @@ app.use((req, res, next) => {
 app.use(express.static(path.join(__dirname, 'public'), {
     index: false,
     setHeaders: (res, filePath) => {
-        if (/\.(css|js|woff2?|ttf|eot)$/i.test(filePath)) {
+        if (/[\\/]fonts[\\/][^\\/]+\.woff2?$/i.test(filePath)) {
+            // fonte imutável: 1 ano de cache
+            res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+        } else if (/\.(css|js|woff2?|ttf|eot)$/i.test(filePath)) {
             res.setHeader('Cache-Control', 'public, max-age=604800');
         } else if (/\.(png|jpe?g|gif|svg|webp|avif)$/i.test(filePath)) {
             res.setHeader('Cache-Control', 'public, max-age=2592000');
