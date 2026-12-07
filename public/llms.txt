@@ -8,6 +8,16 @@
 - [Termos](https://stf-boost.onrender.com/terms): condições de uso, responsabilidades e reembolso.
 - [Privacidade](https://stf-boost.onrender.com/privacidade): tratamento de dados pessoais (LGPD).
 
+## Artigos
+- [Artigos](https://stf-boost.onrender.com/artigos): índice de todos os guias.
+- [Como aumentar horas na Steam sem jogar](https://stf-boost.onrender.com/como-aumentar-horas-na-steam): os três métodos e o que a Steam conta.
+- [Boost de horas é seguro? Dá VAC?](https://stf-boost.onrender.com/boost-de-horas-e-seguro): diferença entre VAC e restrição de conta.
+- [Steam Guard no boost](https://stf-boost.onrender.com/steam-guard-no-boost): código por e-mail, app e TOTP.
+- [Quanto tempo as horas levam para aparecer](https://stf-boost.onrender.com/quanto-tempo-horas-aparecem-steam): quando o contador atualiza.
+- [Boost na nuvem vs Idle Master/ASF](https://stf-boost.onrender.com/boost-vs-idle-master): comparação de custo e risco.
+- [Melhores jogos para farmar horas](https://stf-boost.onrender.com/melhores-jogos-para-farmar-horas): critérios e lista de títulos.
+- [Boas práticas de segurança](https://stf-boost.onrender.com/boas-praticas-boost): checklist para proteger a conta.
+
 ## Fatos
 - Idioma: português (Brasil). Moeda: BRL (pagamento via Mercado Pago: PIX, cartão, boleto).
 - O boost simula presença na Steam por protocolos oficiais; não injeta código nem altera memória de jogo.

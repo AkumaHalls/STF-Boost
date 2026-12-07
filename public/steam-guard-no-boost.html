@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Steam Guard no Boost: Manual, E-mail e TOTP | STF Boost</title>
+    <meta name="description" content="Por que o Steam Guard bloqueia o login do boost, como liberar o acesso com código, TOTP ou shared_secret e por que não se deve desativar a proteção.">
+    <meta name="robots" content="index, follow, max-image-preview:large">
+    <link rel="canonical" href="https://stf-boost.onrender.com/steam-guard-no-boost">
+    <meta name="theme-color" content="#0a0a14">
+    <link rel="icon" href="/favicon.ico" sizes="32x32">
+    <link rel="icon" type="image/png" href="/logo-80.png">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+    <link rel="manifest" href="/manifest.json">
+    <meta property="og:type" content="article">
+    <meta property="og:site_name" content="STF Boost">
+    <meta property="og:locale" content="pt_BR">
+    <meta property="og:url" content="https://stf-boost.onrender.com/steam-guard-no-boost">
+    <meta property="og:title" content="Steam Guard no Boost: Manual, E-mail e TOTP">
+    <meta property="og:description" content="Como liberar o login do boost sem desativar a proteção da conta.">
+    <meta property="og:image" content="https://stf-boost.onrender.com/og-image.jpg">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="STF Boost - boost de horas na Steam">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Steam Guard no Boost: Manual, E-mail e TOTP">
+    <meta name="twitter:description" content="Como liberar o login do boost sem desativar a proteção da conta.">
+    <meta name="twitter:image" content="https://stf-boost.onrender.com/og-image.jpg">
+    <link rel="stylesheet" href="/tailwind.css?v=1.0">
+    <link rel="stylesheet" href="/style.css?v=2.3">
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #0a0a14; color: #cbd5e0; line-height: 1.75; }
+        .tech-font { font-family: 'Share Tech Mono', monospace; }
+        h1, h2 { color: #00ffff; }
+        h1 { font-size: 2.15rem; line-height: 1.2; text-align: center; margin: 0 0 0.75rem; }
+        h2 { font-size: 1.35rem; margin-top: 2.1rem; margin-bottom: 0.5rem; border-bottom: 1px solid rgba(0,255,255,.25); padding-bottom: 0.4rem; }
+        h3 { color: #e2e8f0; font-weight: 700; margin-top: 1.2rem; }
+        p, li { color: #cbd5e0; }
+        ul { list-style: disc; padding-left: 1.4rem; }
+        ol { list-style: decimal; padding-left: 1.5rem; }
+        li { margin-bottom: 0.4rem; }
+        a { color: #00ffff; text-decoration: none; }
+        a:hover { text-decoration: underline; }
+        .card { background: rgba(20,20,30,.82); border: 1px solid rgba(0,255,255,.2); border-radius: 10px; padding: 2.4rem; }
+        .nota { background: rgba(255,215,0,.06); border: 1px solid rgba(255,215,0,.3); border-radius: 8px; padding: 1rem 1.1rem; margin: 1.2rem 0; }
+        .alerta { background: rgba(255,80,80,.07); border: 1px solid rgba(255,80,80,.35); border-radius: 8px; padding: 1rem 1.1rem; margin: 1.2rem 0; }
+        code { background: rgba(255,255,255,.08); padding: .1rem .35rem; border-radius: 4px; font-size: .85em; }
+        table { width: 100%; border-collapse: collapse; margin: 1rem 0; font-size: .9rem; }
+        th, td { border: 1px solid rgba(255,255,255,.12); padding: .6rem .7rem; text-align: left; vertical-align: top; }
+        th { background: rgba(0,255,255,.08); color: #e2e8f0; }
+        @media (max-width: 640px) { .card { padding: 1.2rem; } h1 { font-size: 1.65rem; } table { font-size: .78rem; } }
+    </style>
+    <script async defer src="https://akuma-labs.duckdns.org/tracker.js" data-website-id="cmnf7gbzi000c45uwzu1aio1m"></script>
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "Article",
+          "headline": "Steam Guard no boost: manual, e-mail e TOTP",
+          "description": "Por que o Steam Guard bloqueia o login do boost e como liberar o acesso sem desativar a proteção.",
+          "inLanguage": "pt-BR",
+          "mainEntityOfPage": "https://stf-boost.onrender.com/steam-guard-no-boost",
+          "author": { "@type": "Organization", "name": "STF Boost" },
+          "publisher": { "@type": "Organization", "name": "STF Boost", "logo": { "@type": "ImageObject", "url": "https://stf-boost.onrender.com/logo.png" } },
+          "datePublished": "2026-12-06",
+          "dateModified": "2026-12-06"
+        },
+        {
+          "@type": "BreadcrumbList",
+          "itemListElement": [
+            { "@type": "ListItem", "position": 1, "name": "Início", "item": "https://stf-boost.onrender.com/" },
+            { "@type": "ListItem", "position": 2, "name": "Artigos", "item": "https://stf-boost.onrender.com/artigos" },
+            { "@type": "ListItem", "position": 3, "name": "Steam Guard no boost", "item": "https://stf-boost.onrender.com/steam-guard-no-boost" }
+          ]
+        },
+        {
+          "@type": "FAQPage",
+          "mainEntity": [
+            { "@type": "Question", "name": "Preciso desativar o Steam Guard para usar boost?", "acceptedAnswer": { "@type": "Answer", "text": "Não é necessário desativar. Você libera o acesso uma vez com um código válido. Desativar a proteção deixa a conta exposta e não é recomendado." } },
+            { "@type": "Question", "name": "O que é shared_secret?", "acceptedAnswer": { "@type": "Answer", "text": "É a chave usada pelo autenticador móvel da Steam para gerar códigos TOTP. Quem tem essa chave consegue gerar códigos sozinho. Por ser sensível, só deve ser fornecida a serviços em que você confia." } },
+            { "@type": "Question", "name": "O código do Steam Guard expira?", "acceptedAnswer": { "@type": "Answer", "text": "Sim. O código do app muda a cada 30 segundos e o código por e-mail tem validade curta. Por isso a liberação precisa ser feita na hora." } },
+            { "@type": "Question", "name": "Posso usar o boost e jogar ao mesmo tempo?", "acceptedAnswer": { "@type": "Answer", "text": "Não na mesma conta. Duas sessões simultâneas derrubam uma à outra e podem encerrar o boost. Use outra conta para jogar enquanto o boost roda." } }
+          ]
+        }
+      ]
+    }
+    </script>
+</head>
+<body>
+
+    <header class="container mx-auto p-4 flex justify-between items-center max-w-4xl">
+        <a href="/" class="flex items-center gap-2">
+            <img src="/logo-80.png" alt="STF Boost" width="32" height="32" class="w-8 h-8">
+            <span class="text-xl tech-font text-white">STF Boost</span>
+        </a>
+        <nav class="flex items-center gap-4 text-sm text-gray-400">
+            <a href="/" class="hover:text-white">Início</a>
+            <a href="/artigos" class="hover:text-white">Artigos</a>
+            <a href="/guia" class="hover:text-white">Guia</a>
+            <a href="/register" class="text-white bg-blue-600 px-3 py-1.5 rounded-md hover:bg-blue-700">Começar</a>
+        </nav>
+    </header>
+
+    <main class="container mx-auto px-4 py-10 max-w-3xl">
+        <div class="card">
+            <nav aria-label="Breadcrumb" class="text-xs text-gray-500 mb-6">
+                <a href="/">Início</a> &rsaquo; <a href="/artigos">Artigos</a> &rsaquo; <span class="text-gray-300">Steam Guard</span>
+            </nav>
+
+            <h1 class="tech-font">Steam Guard no boost: manual, e-mail e TOTP</h1>
+            <p class="text-center text-sm text-gray-500 mb-8">Atualizado em dezembro de 2026 &middot; Leitura de 6 min</p>
+
+            <p>Quase todo problema de “o boost não conecta” termina no mesmo lugar: o <strong>Steam Guard</strong>. Ele é a proteção que a Valve criou para impedir que alguém entre na sua conta de um computador desconhecido — e um servidor de boost é, para a Steam, exatamente isso: um dispositivo novo. Entender como liberar esse acesso sem abrir mão da segurança é o objetivo deste artigo.</p>
+
+            <h2>O que é o Steam Guard</h2>
+            <p>É a verificação em duas etapas da Steam. Mesmo com a senha correta, um login de dispositivo não reconhecido precisa de um segundo fator: um código enviado por e-mail ou gerado no aplicativo móvel. Sem esse código, a sessão não abre.</p>
+            <p>Isso é bom. Significa que, se alguém descobrir sua senha, ainda falta o código. O ponto é que o boost legítimo também precisa passar por essa etapa na primeira conexão.</p>
+
+            <h2>Os três formatos de código</h2>
+            <table>
+                <thead><tr><th>Formato</th><th>Como funciona</th><th>Observação</th></tr></thead>
+                <tbody>
+                    <tr><td><strong>E-mail</strong></td><td>A Steam envia um código para o e-mail da conta.</td><td>Simples, mas exige acesso ao e-mail na hora.</td></tr>
+                    <tr><td><strong>App móvel (manual)</strong></td><td>Você abre o app Steam e digita o código de 5 caracteres.</td><td>O mais comum e o mais seguro para uso pontual.</td></tr>
+                    <tr><td><strong>TOTP / <code>shared_secret</code></strong></td><td>O serviço gera o código automaticamente a partir da chave do autenticador.</td><td>Prático para 24/7, porém é um dado sensível.</td></tr>
+                </tbody>
+            </table>
+
+            <h2>Como liberar o acesso (passo a passo)</h2>
+            <ol>
+                <li>Cadastre a conta no serviço de boost e inicie a conexão.</li>
+                <li>Quando a Steam pedir o código, abra o app Steam no celular (ou o e-mail da conta).</li>
+                <li>Digite o código na tela indicada, dentro do prazo de validade.</li>
+                <li>Confirme que o status mudou para <strong>Em jogo</strong> no seu perfil.</li>
+                <li>Se o serviço oferecer reconexão automática, autorize para não precisar repetir o processo.</li>
+            </ol>
+            <div class="nota">
+                <p><strong>Dica:</strong> se você usa o app Steam, o código muda a cada 30 segundos. Digite assim que ele aparecer; se expirar, espere o próximo.</p>
+            </div>
+
+            <h2>E se eu desativar o Steam Guard?</h2>
+            <p>Você até consegue entrar mais rápido, mas o custo é alto: a conta fica protegida apenas pela senha. Se essa senha vazar em outro site, o invasor entra direto. O Steam Guard existe justamente para esse cenário. <strong>Não recomendamos desativar.</strong></p>
+            <div class="alerta">
+                <p><strong>Atenção:</strong> desativar o Steam Guard por 15 dias também bloqueia trocas e o mercado. Não faça isso só para usar boost.</p>
+            </div>
+
+            <h2>Sobre o shared_secret</h2>
+            <p>O <code>shared_secret</code> é a chave que o autenticador móvel usa para calcular os códigos. Com ela, um sistema consegue gerar códigos válidos sem o celular. É o que permite um boost 24/7 sem intervenção manual — e também é o motivo pelo qual ela precisa ser tratada como senha.</p>
+            <ul>
+                <li>Forneça apenas a serviços com HTTPS, política de privacidade e suporte claro.</li>
+                <li>Nunca cole o <code>shared_secret</code> em conversa, print ou formulário de terceiros.</li>
+                <li>Se desconfiar de vazamento, revogue as sessões e troque a senha.</li>
+            </ul>
+
+            <h2>Como revogar acessos depois</h2>
+            <p>Na Steam, em <strong>Configurações da Conta &gt; Segurança</strong>, você pode encerrar todas as sessões e revisar dispositivos autorizados. Se um dia quiser parar o boost, esse é o caminho: encerrar a sessão remota e trocar a senha. O artigo de <a href="/boas-praticas-boost">boas práticas</a> detalha esse checklist.</p>
+
+            <h2>Problemas comuns</h2>
+            <ul>
+                <li><strong>“Código inválido”:</strong> provavelmente expirou ou o relógio do celular está dessincronizado.</li>
+                <li><strong>Login cai sozinho:</strong> outra pessoa (ou você) entrou na conta em outro lugar. Não jogue na mesma conta durante o boost.</li>
+                <li><strong>E-mail não chega:</strong> verifique spam e confirme se o e-mail da conta Steam está atualizado.</li>
+            </ul>
+
+            <p>Se o objetivo é entender o risco geral antes de começar, leia <a href="/boost-de-horas-e-seguro">boost de horas é seguro?</a>. Para o passo a passo do serviço, veja o <a href="/guia">guia de uso</a>.</p>
+
+            <div class="mt-10 border-t border-gray-700 pt-6">
+                <h2 class="text-lg">Leia também</h2>
+                <ul>
+                    <li><a href="/boost-de-horas-e-seguro">Boost de horas é seguro? Dá VAC?</a></li>
+                    <li><a href="/boas-praticas-boost">Boas práticas para manter a conta segura</a></li>
+                    <li><a href="/quanto-tempo-horas-aparecem-steam">Quanto tempo leva para as horas aparecerem</a></li>
+                </ul>
+            </div>
+
+            <p class="mt-10 text-center">
+                <a href="/register" class="inline-block bg-blue-600 px-8 py-3 rounded-md text-white font-bold hover:bg-blue-700">Criar conta grátis</a>
+            </p>
+
+            <p class="text-xs text-gray-500 mt-8">Conteúdo informativo. O STF Boost não é afiliado à Valve. O uso de automação é de responsabilidade do usuário; a decisão final sobre a conta é da Valve.</p>
+        </div>
+    </main>
+
+    <footer class="py-8 text-center text-gray-500 text-xs">
+        <p>&copy; 2026 STF Boost. Não afiliado à Valve Corporation.</p>
+        <div class="flex justify-center gap-4 mt-3 flex-wrap">
+            <a href="/" class="hover:text-white">Início</a>
+            <a href="/artigos" class="hover:text-white">Artigos</a>
+            <a href="/guia" class="hover:text-white">Guia</a>
+            <a href="/terms" class="hover:text-white">Termos</a>
+            <a href="/privacidade" class="hover:text-white">Privacidade</a>
+            <a href="https://discord.gg/Qywvw3MUg8" target="_blank" rel="noopener" class="hover:text-white">Suporte</a>
+        </div>
+    </footer>
+
+</body>
+</html>

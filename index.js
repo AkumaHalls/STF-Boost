@@ -1185,6 +1185,18 @@ app.use((req, res, next) => {
     next();
 });
 
+// Páginas de conteúdo (cluster SEO) — URL limpa -> arquivo em public/
+const SEO_PAGES = {
+    '/artigos': 'artigos.html',
+    '/como-aumentar-horas-na-steam': 'como-aumentar-horas-na-steam.html',
+    '/boost-de-horas-e-seguro': 'boost-de-horas-e-seguro.html',
+    '/steam-guard-no-boost': 'steam-guard-no-boost.html',
+    '/quanto-tempo-horas-aparecem-steam': 'quanto-tempo-horas-aparecem-steam.html',
+    '/boost-vs-idle-master': 'boost-vs-idle-master.html',
+    '/melhores-jogos-para-farmar-horas': 'melhores-jogos-para-farmar-horas.html',
+    '/boas-praticas-boost': 'boas-praticas-boost.html'
+};
+
 // Redireciona .html para a URL limpa (301) — evita conteúdo duplicado no índice
 const HTML_REDIRECTS = {
     '/index.html': '/',
@@ -1201,6 +1213,10 @@ const HTML_REDIRECTS = {
     '/admin/login.html': '/admin/login',
     '/admin/dashboard.html': '/admin/dashboard'
 };
+// Espelha as páginas de conteúdo: /artigo.html -> /artigo (301)
+for (const [route, file] of Object.entries(SEO_PAGES)) {
+    HTML_REDIRECTS['/' + file] = route;
+}
 app.use((req, res, next) => {
     let raw = req.path;
     try { raw = decodeURIComponent(raw); } catch (e) { /* mantém raw se inválido */ }
@@ -1340,12 +1356,24 @@ app.get('/guia', (req, res) => res.sendFile(path.join(__dirname, 'public', 'guia
 app.get('/privacidade', (req, res) => res.sendFile(path.join(__dirname, 'public', 'privacidade.html')));
 app.get('/tutorial', isAuthenticated, (req, res) => res.sendFile(path.join(__dirname, 'public', 'tutorial.html')));
 app.get('/banned', (req, res) => res.sendFile(path.join(__dirname, 'public', 'banned.html')));
+
+// --- Páginas de conteúdo (cluster SEO, URLs limpas) ---
+for (const [route, file] of Object.entries(SEO_PAGES)) {
+    app.get(route, (req, res) => res.sendFile(path.join(__dirname, 'public', file)));
+}
+
 app.get('/logout', (req, res) => req.session.destroy(() => res.redirect('/')));
 app.get('/admin', (req, res) => res.redirect('/admin/dashboard'));
 app.get('/admin/login', (req, res) => req.session.isAdmin ? res.redirect('/admin/dashboard') : res.sendFile(path.join(__dirname, 'public', 'admin', 'login.html')));
 app.post('/admin/login', loginLimiter, ah(async (req, res) => { const pw = req.body && req.body.password; if (safeCompare(pw, ADMIN_PASSWORD)) { req.session.regenerate((err) => { if (err) return res.redirect('/admin/login?error=invalid'); req.session.isAdmin = true; res.redirect('/admin/dashboard'); }); } else { res.redirect('/admin/login?error=invalid'); } }));
 app.get('/admin/dashboard', isAdminAuthenticated, (req, res) => res.sendFile(path.join(__dirname, 'public', 'admin', 'dashboard.html')));
 app.get('/admin/logout', (req, res) => req.session.destroy(() => res.redirect('/')));
+
+// --- 404 personalizado (ignora /api; os routers da API são montados no startServer) ---
+app.use((req, res, next) => {
+    if (req.path === '/api' || req.path.startsWith('/api/')) return next();
+    res.status(404).sendFile(path.join(__dirname, 'public', '404.html'));
+});
 
 // --- ROTA DE VERIFICAÇÃO PÓS-COMPRA (registrada DEPOIS do middleware de sessão) ---
 app.get('/api/checkout-success', checkoutLimiter, isAuthenticated, ah(async (req, res) => {
