@@ -3,13 +3,95 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>STF Boost - Aumente suas Horas Steam</title>
-    <link rel="icon" type="image/png" href="/logo.png?v=1.1">
-    <script src="https://cdn.tailwindcss.com"></script>
+    <title>Aumente suas Horas na Steam — Boost 24/7 | STF Boost</title>
+    <meta name="description" content="Aumente suas horas na Steam 24/7 sem deixar o PC ligado. Boost seguro e VAC-Free, com 50 horas grátis ao criar sua conta.">
+    <link rel="canonical" href="https://stf-boost.onrender.com/">
+    <meta name="theme-color" content="#0a0a14">
+
+    <link rel="icon" href="/favicon.ico" sizes="32x32">
+    <link rel="icon" type="image/png" href="/logo-80.png">
+    <link rel="apple-touch-icon" href="/logo.png">
+    <link rel="manifest" href="/manifest.json">
+
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="STF Boost">
+    <meta property="og:locale" content="pt_BR">
+    <meta property="og:url" content="https://stf-boost.onrender.com/">
+    <meta property="og:title" content="Aumente suas Horas na Steam — Boost 24/7 | STF Boost">
+    <meta property="og:description" content="Boost seguro de horas na Steam, 24/7 na nuvem. 50 horas grátis ao criar conta.">
+    <meta property="og:image" content="https://stf-boost.onrender.com/og-image.jpg">
+    <meta property="og:image:type" content="image/jpeg">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Aumente suas Horas na Steam — Boost 24/7 | STF Boost">
+    <meta name="twitter:description" content="Boost seguro de horas na Steam, 24/7 na nuvem. 50 horas grátis ao criar conta.">
+    <meta name="twitter:image" content="https://stf-boost.onrender.com/og-image.jpg">
+
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/tailwind.css?v=1.0">
     <link rel="stylesheet" href="/style.css?v=2.2">
+
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "Organization",
+          "@id": "https://stf-boost.onrender.com/#org",
+          "name": "STF Boost",
+          "url": "https://stf-boost.onrender.com/",
+          "logo": "https://stf-boost.onrender.com/logo.png",
+          "sameAs": ["https://discord.gg/Qywvw3MUg8"],
+          "contactPoint": {
+            "@type": "ContactPoint",
+            "contactType": "customer support",
+            "url": "https://discord.gg/Qywvw3MUg8",
+            "availableLanguage": ["pt-BR"]
+          }
+        },
+        {
+          "@type": "WebSite",
+          "@id": "https://stf-boost.onrender.com/#site",
+          "url": "https://stf-boost.onrender.com/",
+          "name": "STF Boost",
+          "inLanguage": "pt-BR",
+          "publisher": { "@id": "https://stf-boost.onrender.com/#org" }
+        },
+        {
+          "@type": "Service",
+          "name": "Boost de horas na Steam",
+          "serviceType": "Steam hour boosting",
+          "description": "Mantém a conta Steam online 24/7 na nuvem para acumular horas de jogo, sem precisar deixar o PC ligado.",
+          "provider": { "@id": "https://stf-boost.onrender.com/#org" },
+          "areaServed": { "@type": "Country", "name": "Brasil" },
+          "offers": {
+            "@type": "AggregateOffer",
+            "priceCurrency": "BRL",
+            "lowPrice": "0",
+            "highPrice": "480.00",
+            "offerCount": "6",
+            "availability": "https://schema.org/InStock"
+          }
+        },
+        {
+          "@type": "FAQPage",
+          "mainEntity": [
+            { "@type": "Question", "name": "Posso levar banimento (VAC)?", "acceptedAnswer": { "@type": "Answer", "text": "Não. O serviço não interage com arquivos do jogo nem modifica a memória. Ele apenas simula a presença na Steam através de protocolos seguros." } },
+            { "@type": "Question", "name": "Preciso deixar meu PC ligado?", "acceptedAnswer": { "@type": "Answer", "text": "Não. O boost roda 24/7 nos servidores na nuvem. Você pode desligar seu PC e continuar farmando." } },
+            { "@type": "Question", "name": "Como funciona o boost de horas?", "acceptedAnswer": { "@type": "Answer", "text": "O sistema se conecta à Steam usando suas credenciais e mantém sua conta jogando os títulos que você escolheu. As horas são contadas pela própria Steam como se você estivesse jogando normalmente." } },
+            { "@type": "Question", "name": "Posso boostar vários jogos ao mesmo tempo?", "acceptedAnswer": { "@type": "Answer", "text": "Sim. No painel você pode selecionar até 32 jogos diferentes da sua biblioteca para rodar simultaneamente." } },
+            { "@type": "Question", "name": "Como funciona o Steam Guard / 2FA?", "acceptedAnswer": { "@type": "Answer", "text": "Se o Steam Guard estiver ativo, o sistema pede o código enviado ao seu email ou celular. Você tem até 5 minutos para inseri-lo. Após autenticado, o boost roda automaticamente." } },
+            { "@type": "Question", "name": "Quanto tempo leva para as horas aparecerem?", "acceptedAnswer": { "@type": "Answer", "text": "O perfil Steam atualiza as horas de jogo algumas horas após a sessão ser encerrada. Normalmente as horas aparecem em até 24 horas." } },
+            { "@type": "Question", "name": "Quais formas de pagamento?", "acceptedAnswer": { "@type": "Answer", "text": "Aceitamos PIX, cartão de crédito e boleto via Mercado Pago." } }
+          ]
+        }
+      ]
+    }
+    </script>
     <style>
         body { font-family: 'Inter', sans-serif; }
         .tech-font { font-family: 'Share Tech Mono', monospace; }
@@ -25,13 +107,14 @@
 
     <header class="container mx-auto p-4 flex justify-between items-center">
         <div class="flex items-center gap-2">
-            <img src="/logo.png" alt="Logo" class="w-10 h-10">
+            <img src="/logo-80.png" alt="STF Boost" width="40" height="40" fetchpriority="high" class="w-10 h-10">
             <span class="text-2xl tech-font">STF Boost</span>
         </div>
         <nav class="hidden md:flex items-center gap-6">
             <a href="#how-it-works" class="hover:text-blue-400 transition-colors">Como Funciona</a>
             <a href="#pricing" class="hover:text-blue-400 transition-colors">Preços</a>
             <a href="#faq" class="hover:text-blue-400 transition-colors">FAQ</a>
+            <a href="/guia" class="hover:text-blue-400 transition-colors">Guia</a>
         </nav>
         <div class="flex items-center gap-4" id="header-auth-buttons">
             <a href="/login" class="text-sm px-4 py-2 rounded-md hover:bg-gray-700 transition-colors">Login</a>
@@ -119,7 +202,13 @@
             <h2 class="text-4xl font-bold text-center mb-4 tech-font">Planos <span class="text-blue-400">Simples</span> e Justos</h2>
             <p class="text-gray-400 text-center mb-12 max-w-xl mx-auto">Escolha o plano ideal para você. Cancele quando quiser, sem multa.</p>
             <div id="plansContainer" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8 max-w-[1600px] mx-auto">
-                <div class="text-center col-span-full text-gray-400 animate-pulse">A carregar planos...</div>
+                <!--PLANS_SSR-->
+                <noscript>
+                    <div class="col-span-full text-center text-gray-400">
+                        Os planos (Gratuito, Basic, Plus, Premium, Ultimate e Platinum) vão de R$ 0 a R$ 480,00.
+                        <a href="/register" class="text-blue-400 underline">Crie sua conta grátis</a>.
+                    </div>
+                </noscript>
             </div>
         </div>
     </section>
@@ -215,9 +304,11 @@
         <div class="container mx-auto px-4 text-center text-gray-500 text-sm">
             <p>&copy; 2026 STF Boost. Todos os direitos reservados.</p>
             <p class="mt-2">Não afiliado à Valve Corporation.</p>
-            <div class="flex justify-center gap-6 mt-4">
+            <div class="flex justify-center gap-6 mt-4 flex-wrap">
+                <a href="/guia" class="hover:text-white transition-colors">Guia de Uso</a>
                 <a href="/terms" class="hover:text-white transition-colors">Termos de Serviço</a>
-                <a href="/tutorial" class="hover:text-white transition-colors">Tutorial</a>
+                <a href="/privacidade" class="hover:text-white transition-colors">Privacidade</a>
+                <a href="https://discord.gg/Qywvw3MUg8" target="_blank" rel="noopener" class="hover:text-white transition-colors">Suporte</a>
                 <a href="#faq" class="hover:text-white transition-colors">FAQ</a>
             </div>
         </div>

@@ -1,5 +1,6 @@
 const express = require('express');
 const path = require('path');
+const fs = require('fs');
 const session = require('express-session');
 const MongoStore = require('connect-mongo');
 const { MongoClient, ObjectId } = require('mongodb'); 
@@ -58,7 +59,20 @@ if (process.env.NODE_ENV !== 'test' && (!MONGODB_URI || !ADMIN_PASSWORD || !MP_A
 
 app.set('trust proxy', 1);
 app.disable('x-powered-by');
-app.use(helmet({ contentSecurityPolicy: { directives: { defaultSrc: ["'self'"], scriptSrc: ["'self'", "'unsafe-inline'", "cdn.tailwindcss.com", "fonts.googleapis.com", "akuma-labs.duckdns.org", "https://*.mercadopago.com"], styleSrc: ["'self'", "'unsafe-inline'", "fonts.googleapis.com", "cdn.tailwindcss.com"], fontSrc: ["'self'", "fonts.gstatic.com"], imgSrc: ["'self'", "data:", "https:"], connectSrc: ["'self'", "https://api.mercadopago.com", "https://api.ipify.org", "akuma-labs.duckdns.org"], frameSrc: ["'self'", "https://*.mercadopago.com.br", "https://*.mercadopago.com"] } } }));
+app.use(helmet({
+    contentSecurityPolicy: {
+        directives: {
+            defaultSrc: ["'self'"],
+            scriptSrc: ["'self'", "'unsafe-inline'", "akuma-labs.duckdns.org", "https://*.mercadopago.com"],
+            styleSrc: ["'self'", "'unsafe-inline'", "fonts.googleapis.com"],
+            fontSrc: ["'self'", "fonts.gstatic.com"],
+            imgSrc: ["'self'", "data:", "https:"],
+            connectSrc: ["'self'", "https://api.mercadopago.com", "https://api.ipify.org", "akuma-labs.duckdns.org"],
+            frameSrc: ["'self'", "https://*.mercadopago.com.br", "https://*.mercadopago.com"]
+        }
+    },
+    referrerPolicy: { policy: 'strict-origin-when-cross-origin' }
+}));
 app.use(cors({ origin: SITE_URL, credentials: true }));
 
 // --- IP do cliente (NV-2): valida X-Forwarded-For para impedir bypass de rate-limit ---
@@ -1144,6 +1158,7 @@ async function isMaintenanceMode() {
 app.use(async (req, res, next) => {
     if (req.path.startsWith('/admin/') || req.path.startsWith('/api/admin/')) return next();
     if (req.path === '/maintenance' || req.path === '/maintenance.html' || req.path === '/health') return next();
+    if (req.path === '/robots.txt' || req.path === '/sitemap.xml' || req.path === '/llms.txt') return next();
     if (req.path === '/api/global-alert' || req.path === '/api/auth-status' || req.path === '/api/geo-status') return next();
     // Let static assets through so maintenance page can load images/css
     if (/\.(png|jpg|jpeg|gif|ico|svg|css|js|woff2?|ttf|eot)$/i.test(req.path)) return next();
@@ -1170,7 +1185,59 @@ app.use((req, res, next) => {
     next();
 });
 
-app.use(express.static(path.join(__dirname, 'public'))); 
+// Redireciona .html para a URL limpa (301) — evita conteúdo duplicado no índice
+const HTML_REDIRECTS = {
+    '/index.html': '/',
+    '/login.html': '/login',
+    '/register.html': '/register',
+    '/terms.html': '/terms',
+    '/tutorial.html': '/tutorial',
+    '/guia.html': '/guia',
+    '/privacidade.html': '/privacidade',
+    '/banned.html': '/banned',
+    '/checkout.html': '/checkout',
+    '/dashboard.html': '/dashboard',
+    '/maintenance.html': '/maintenance',
+    '/admin/login.html': '/admin/login',
+    '/admin/dashboard.html': '/admin/dashboard'
+};
+app.use((req, res, next) => {
+    let raw = req.path;
+    try { raw = decodeURIComponent(raw); } catch (e) { /* mantém raw se inválido */ }
+    const key = path.posix.normalize(raw).replace(/\/+/g, '/');
+    const target = HTML_REDIRECTS[key];
+    if (target) {
+        const qs = req.originalUrl.includes('?') ? '?' + req.originalUrl.split('?')[1] : '';
+        return res.redirect(301, target + qs);
+    }
+    next();
+});
+
+// Cabeçalho de não-indexação para páginas privadas/operacionais
+app.use((req, res, next) => {
+    const p = req.path;
+    if (
+        p === '/login' || p === '/register' || p === '/banned' || p === '/maintenance' ||
+        p === '/checkout' || p === '/tutorial' || p === '/dashboard' ||
+        p.startsWith('/admin') || p.startsWith('/api/')
+    ) {
+        res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    }
+    next();
+});
+
+app.use(express.static(path.join(__dirname, 'public'), {
+    index: false,
+    setHeaders: (res, filePath) => {
+        if (/\.(css|js|woff2?|ttf|eot)$/i.test(filePath)) {
+            res.setHeader('Cache-Control', 'public, max-age=604800');
+        } else if (/\.(png|jpe?g|gif|svg|webp|avif)$/i.test(filePath)) {
+            res.setHeader('Cache-Control', 'public, max-age=2592000');
+        } else if (/\.ico$/i.test(filePath)) {
+            res.setHeader('Cache-Control', 'public, max-age=604800');
+        }
+    }
+}));
 
 // Health check público para uptime/lb (cron-job.org, Render, etc.)
 app.get('/health', async (req, res) => {
@@ -1183,12 +1250,94 @@ app.get('/health', async (req, res) => {
     res.json({ status: 'ok', uptime: process.uptime(), mongo: true });
 });
 
-app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
+// --- SSR dos planos na home (conteúdo indexável sem depender de JS) ---
+let indexHtmlTemplate = null;
+function getIndexHtml() {
+    if (indexHtmlTemplate === null) {
+        indexHtmlTemplate = fs.readFileSync(path.join(__dirname, 'public', 'index.html'), 'utf8');
+    }
+    return indexHtmlTemplate;
+}
+function escapeHtmlServer(v) {
+    return String(v == null ? '' : v)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+function renderPlanCardSsr(p) {
+    let highlightClass = 'bg-gray-800 border border-gray-700';
+    let badge = '';
+    let titleColor = 'text-white';
+
+    if (p.style === 'fire') {
+        highlightClass = 'premium-highlight bg-gray-800 relative transform transition-transform';
+        badge = '<span class="absolute -top-3 left-1/2 -translate-x-1/2 bg-gradient-to-r from-orange-500 to-red-600 text-white text-xs font-bold px-3 py-1 rounded-full tracking-wider uppercase">Mais Popular</span>';
+        titleColor = 'text-orange-400';
+    } else if (p.style === 'cosmic') {
+        highlightClass = 'lifetime-highlight bg-gray-800 relative transform transition-transform';
+        badge = '<span class="absolute -top-3 left-1/2 -translate-x-1/2 bg-gradient-to-r from-purple-600 to-indigo-600 text-white text-xs font-bold px-3 py-1 rounded-full tracking-wider uppercase">Vital&iacute;cio</span>';
+        titleColor = 'text-purple-400';
+    } else if (p.style === 'halloween') {
+        highlightClass = 'halloween-highlight bg-gray-800 relative';
+        titleColor = 'text-orange-500';
+    } else if (p.style === 'christmas') {
+        highlightClass = 'christmas-highlight bg-gray-800 relative';
+        titleColor = 'text-red-400';
+    } else if (p.style === 'newyear') {
+        highlightClass = 'newyear-highlight bg-gray-800 relative';
+        titleColor = 'text-yellow-400';
+    }
+
+    const planPrice = (typeof p.price === 'number' && isFinite(p.price)) ? p.price : 0;
+    const priceDisplay = planPrice === 0 ? 'Gr&aacute;tis' : 'R$ ' + planPrice.toFixed(2).replace('.', ',');
+    const periodDisplay = planPrice === 0 ? '' : (p.days > 0 ? '/m&ecirc;s' : '<span class="text-xs align-top">&Uacute;nico</span>');
+    const buttonText = planPrice === 0 ? 'Criar Conta Gr&aacute;tis' : (p.days === 0 ? 'Comprar Vital&iacute;cio' : 'Assinar Agora');
+    const buttonLink = planPrice === 0 ? '/register' : '/checkout?plan=' + encodeURIComponent(p.id);
+    const buttonClass = planPrice === 0
+        ? 'bg-gray-700 hover:bg-gray-600 text-gray-200'
+        : 'bg-blue-600 hover:bg-blue-700 text-white shadow-lg shadow-blue-900/30';
+
+    let featuresHtml = '';
+    if (Array.isArray(p.features)) {
+        p.features.forEach((f) => {
+            featuresHtml += '<li class="flex items-start gap-3 text-sm text-gray-300"><span class="text-green-400 mt-0.5 font-bold">&#10003;</span> ' + escapeHtmlServer(f) + '</li>';
+        });
+    }
+
+    return '<div class="' + highlightClass + ' p-6 rounded-xl flex flex-col h-full relative">' +
+        badge +
+        '<h3 class="text-2xl font-bold text-center mb-2 ' + titleColor + ' tech-font mt-2">' + escapeHtmlServer(p.name) + '</h3>' +
+        '<div class="text-center my-6">' +
+        '<span class="text-4xl font-bold text-white">' + priceDisplay + '</span>' +
+        '<span class="text-gray-400 font-medium">' + periodDisplay + '</span>' +
+        '</div>' +
+        '<ul class="space-y-4 mb-8 flex-grow border-t border-gray-700 pt-6">' + featuresHtml + '</ul>' +
+        '<a href="' + buttonLink + '" class="mt-auto w-full block text-center py-3 rounded-lg font-bold transition-all transform active:scale-95 ' + buttonClass + '">' + buttonText + '</a>' +
+        '</div>';
+}
+
+app.get('/', async (req, res) => {
+    res.set('Cache-Control', 'public, max-age=0, must-revalidate');
+    try {
+        const plans = await plansCollection.find({ active: true }).toArray();
+        plans.sort((a, b) => (a.id === 'free' ? -1 : b.id === 'free' ? 1 : a.price - b.price));
+        const cards = plans.filter((p) => p.id !== 'custom').map(renderPlanCardSsr).join('\n');
+        const html = getIndexHtml().replace('<!--PLANS_SSR-->', cards);
+        return res.type('html').send(html);
+    } catch (e) {
+        console.error('[SSR] Falha ao renderizar a home, enviando HTML estático:', e.message);
+        return res.sendFile(path.join(__dirname, 'public', 'index.html'));
+    }
+});
 app.get('/login', (req, res) => req.session.userId ? res.redirect('/dashboard') : res.sendFile(path.join(__dirname, 'public', 'login.html')));
 app.get('/register', (req, res) => req.session.userId ? res.redirect('/dashboard') : res.sendFile(path.join(__dirname, 'public', 'register.html')));
 app.get('/dashboard', isAuthenticated, (req, res) => res.sendFile(path.join(__dirname, 'public', 'dashboard.html')));
 app.get('/checkout', isAuthenticated, (req, res) => res.sendFile(path.join(__dirname, 'public', 'checkout.html')));
 app.get('/terms', (req, res) => res.sendFile(path.join(__dirname, 'public', 'terms.html')));
+app.get('/guia', (req, res) => res.sendFile(path.join(__dirname, 'public', 'guia.html')));
+app.get('/privacidade', (req, res) => res.sendFile(path.join(__dirname, 'public', 'privacidade.html')));
 app.get('/tutorial', isAuthenticated, (req, res) => res.sendFile(path.join(__dirname, 'public', 'tutorial.html')));
 app.get('/banned', (req, res) => res.sendFile(path.join(__dirname, 'public', 'banned.html')));
 app.get('/logout', (req, res) => req.session.destroy(() => res.redirect('/')));

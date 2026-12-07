@@ -1,0 +1,16 @@
+# STF Boost
+
+> Serviço online de boost de horas na Steam: mantém a conta do usuário conectada 24/7 na nuvem, sem precisar deixar o PC ligado. Sem download, sem modificar arquivos de jogo (VAC-Free). Plano gratuito com 50 horas iniciais e planos pagos por quantidade de contas, jogos simultâneos e duração.
+
+## Páginas principais
+- [Início](https://stf-boost.onrender.com/): o que é, como funciona em 3 passos, planos, FAQ e depoimentos.
+- [Guia](https://stf-boost.onrender.com/guia): explicação detalhada de como o boost de horas funciona na Steam.
+- [Termos](https://stf-boost.onrender.com/terms): condições de uso, responsabilidades e reembolso.
+- [Privacidade](https://stf-boost.onrender.com/privacidade): tratamento de dados pessoais (LGPD).
+
+## Fatos
+- Idioma: português (Brasil). Moeda: BRL (pagamento via Mercado Pago: PIX, cartão, boleto).
+- O boost simula presença na Steam por protocolos oficiais; não injeta código nem altera memória de jogo.
+- Suporte a Steam Guard (manual e TOTP via shared_secret).
+- Suporte oficial: Discord — https://discord.gg/Qywvw3MUg8
+- Contas privadas (`/dashboard`, `/checkout`, `/admin`) não são conteúdo público.

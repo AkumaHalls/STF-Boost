@@ -1,0 +1,16 @@
+User-agent: *
+Allow: /
+
+# Superfícies privadas / sem valor de busca
+Disallow: /api/
+Disallow: /admin/
+Disallow: /dashboard
+Disallow: /checkout
+Disallow: /login
+Disallow: /register
+Disallow: /tutorial
+Disallow: /banned
+Disallow: /maintenance
+Disallow: /logout
+
+Sitemap: https://stf-boost.onrender.com/sitemap.xml
