@@ -928,3 +928,43 @@ input:checked + .slider:before { transform: translateX(26px); }
     .steam-overlay { padding: 16px; align-items: flex-start; }
     .steam-card { padding: 20px; }
 }
+
+/* --- Microinterações do modal (reduzidas: 1-2 elementos por vez) --- */
+@keyframes steamCardIn {
+    from { opacity: 0; transform: translateY(8px) scale(0.98); }
+    to { opacity: 1; transform: none; }
+}
+.steam-overlay.is-open .steam-card { animation: steamCardIn 220ms ease-out both; }
+
+/* Pulso sutil de atração no campo vazio (3 ciclos, depois para) */
+@keyframes steamAttentionPulse {
+    0%, 100% { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1); }
+    50% { box-shadow: inset 0 0 0 2px rgba(34, 211, 238, 0.55); }
+}
+.steam-input-wrap.steam-attention { animation: steamAttentionPulse 1.4s ease-in-out 3; }
+
+/* Tremor curto ao rejeitar dado inválido */
+@keyframes steamShake {
+    10%, 90% { transform: translateX(-1px); }
+    20%, 80% { transform: translateX(2px); }
+    30%, 50%, 70% { transform: translateX(-3px); }
+    40%, 60% { transform: translateX(3px); }
+}
+.steam-shake { animation: steamShake 400ms ease-in-out both; }
+
+/* Foco visível por teclado em todos os controles do modal */
+.steam-card button:focus-visible,
+.steam-card a:focus-visible {
+    outline: 2px solid #22d3ee;
+    outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .steam-overlay.is-open .steam-card,
+    .steam-input-wrap.steam-attention,
+    .steam-shake,
+    .steam-spinner {
+        animation: none !important;
+    }
+    .steam-card, .steam-btn, .steam-input-wrap { transition: none !important; }
+}

@@ -9,13 +9,13 @@
     <link rel="icon" type="image/png" href="/logo-80.png">
     <link rel="stylesheet" href="/fonts.css?v=1">
     <link rel="stylesheet" href="/style.css?v=2.5"> 
-    <script async defer src="https://akuma-labs.duckdns.org/tracker.js" data-website-id="cmnf7gbzi000c45uwzu1aio1m"></script>
+    <script async defer src="https://akuma-labs.duckdns.org/tracker.js" integrity="sha384-RV4XP/LuftQe3C9FbdNq4f1tUm1bXNE3piWmNTsyVkqImceqv9WFspWE53Dg9TLl" crossorigin="anonymous" data-website-id="cmnf7gbzi000c45uwzu1aio1m"></script>
 </head>
 <body class="panel-page">
 
     <div id="globalAlert" class="global-alert" style="display: none;">
         <span id="globalAlertMessage"></span>
-        <button class="alert-close">Ã—</button>
+        <button class="alert-close">×</button>
     </div>
 
     <div id="effectsContainer"></div>
@@ -290,11 +290,15 @@
                     <button id="copyRefBtn" class="start-btn" style="font-size:12px; padding:6px 10px;">Copiar</button>
                 </div>
                 <div style="font-size: 12px; color: #bbb; margin-bottom: 6px;">Link</div>
-                <input id="refLinkInput" type="text" readonly style="width:100%; background:#000; border:1px solid #333; color:#bbb; padding:6px; border-radius:4px; font-family:monospace; font-size:11px; margin-bottom:10px;">
-                <div style="display:flex; justify-content:space-between; font-size:12px; color:#ccc;">
+                <div style="display:flex; gap:8px;">
+                    <input id="refLinkInput" type="text" readonly style="flex:1; background:#000; border:1px solid #333; color:#bbb; padding:6px; border-radius:4px; font-family:monospace; font-size:11px;">
+                    <button id="copyRefLinkBtn" class="remove-btn" style="font-size:12px; padding:6px 10px;">Copiar link</button>
+                </div>
+                <div style="display:flex; justify-content:space-between; font-size:12px; color:#ccc; margin-top:10px;">
                     <span>Indicações: <span id="refCount">0</span></span>
                     <span>Bônus: <span id="refBonus">+10h</span> por indicação</span>
                 </div>
+                <p style="font-size:11px; color:#8b9bab; line-height:1.5; margin:10px 0 0;">Cada amigo que se cadastrar pelo seu link entra com <strong style="color:#90ee90;">+10h</strong>, e você ganha <strong style="color:#90ee90;">+10h</strong> de bônus mais um cupom de 15% de desconto. O bônus não some quando o plano gratuito acaba.</p>
             </div>
             <div class="panel-card" style="background: rgba(10,10,20,0.8); border: 1px solid #00ffff; border-radius: 8px; padding: 16px; margin-bottom: 15px;">
                 <h3 style="color: #00ffff; margin: 0 0 12px 0; font-size: 14px; text-transform: uppercase;">Estatísticas</h3>
@@ -421,9 +425,9 @@
                 if (effectInterval) clearInterval(effectInterval);
                 let symbol = '', className = '', intervalTime = 500;
                 
-                if (plan === 'halloween') { symbol = 'ðŸ¦‡'; className = 'bat'; intervalTime = 800; }
+                if (plan === 'halloween') { symbol = '🦇'; className = 'bat'; intervalTime = 800; }
                 else if (plan === 'christmas') { symbol = '�„️'; className = 'snow'; intervalTime = 300; }
-                else if (plan === 'newyear') { symbol = 'âœ¨'; className = 'sparkle'; intervalTime = 600; }
+                else if (plan === 'newyear') { symbol = '✨'; className = 'sparkle'; intervalTime = 600; }
                 else return; 
                 
                 effectInterval = setInterval(() => {
@@ -449,7 +453,7 @@
                     currentUserPlan = data.plan;
                     currentUserGameLimit = data.gameLimit; 
 
-                    // ATUALIZAÃ‡ÃƒO DO IP
+                    // ATUALIZAÇÃO DO IP
                     if (userIpDisplay && data.currentIP) {
                         userIpDisplay.textContent = data.currentIP;
                     }
@@ -573,7 +577,7 @@
                             document.getElementById('autoAcceptFriendsToggle').checked = s.autoAcceptFriends;
                             document.getElementById('autoReloginToggle').checked = s.autoRelogin;
                             document.getElementById('sharedSecretInput').value = '';
-                            document.getElementById('sharedSecretInput').placeholder = s.hasSharedSecret ? 'Salvo âœ“ (deixe vazio para manter)' : 'Shared Secret (2FA)';
+                            document.getElementById('sharedSecretInput').placeholder = s.hasSharedSecret ? 'Salvo ✓ (deixe vazio para manter)' : 'Shared Secret (2FA)';
                             const cf = document.getElementById('cardFarmerToggle');
                             if (cf) cf.checked = !!s.cardFarmer;
                             
@@ -619,7 +623,7 @@
                         accountsTableBody.appendChild(row);
                     }
 
-                    if (summaryDiv) summaryDiv.innerHTML = `<div style="display: flex; gap: 20px;"><div style="color: #90ee90;">âš¡ Farmando: <strong>${runningCount}</strong></div><div style="color: #ff6B6B;">ðŸ›‘ Parados: <strong>${stoppedCount}</strong></div><div style="color: #ffd700;">âš ️ Atenção: <strong>${attentionCount}</strong></div></div>`;
+                    if (summaryDiv) summaryDiv.innerHTML = `<div style="display: flex; gap: 20px;"><div style="color: #90ee90;">⚡ Farmando: <strong>${runningCount}</strong></div><div style="color: #ff6B6B;">🛑 Parados: <strong>${stoppedCount}</strong></div><div style="color: #ffd700;">⚠️ Atenção: <strong>${attentionCount}</strong></div></div>`;
                     if(document.getElementById('selectAllCheckbox')) document.getElementById('selectAllCheckbox').checked = selectAllState;
                     updateBulkButtons();
                     loadReferralAndStats();
@@ -735,6 +739,9 @@
             const steamSecurityBox = document.getElementById('steamSecurityBox');
             const steamUserInput = document.getElementById('steamUserInput');
             const steamPassInput = document.getElementById('steamPassInput');
+            const steamUserInputWrap = steamUserInput.closest('.steam-input-wrap');
+            const steamPassInputWrap = steamPassInput.closest('.steam-input-wrap');
+            const steamCodeInputWrap = document.getElementById('steamCodeInput').closest('.steam-input-wrap');
             const steamCredStart = document.getElementById('steamCredStart');
             const steamQrStart = document.getElementById('steamQrStart');
             const steamQrLive = document.getElementById('steamQrLive');
@@ -750,6 +757,7 @@
             const steamAvatar = document.getElementById('steamAvatar');
 
             const steamState = { authId: null, timer: null, busy: false, polling: false };
+            let steamAttentionTimer = null;
 
             function steamShowPane(pane) {
                 steamAuthForm.style.display = pane === 'form' ? 'block' : 'none';
@@ -765,6 +773,28 @@
                 steamAuthAlert.style.display = 'block';
             }
 
+            // Pulso de atração no campo do usuário (3 ciclos) enquanto o modal abre.
+            function steamStopAttention() {
+                if (steamAttentionTimer) { clearTimeout(steamAttentionTimer); steamAttentionTimer = null; }
+                steamUserInputWrap.classList.remove('steam-attention');
+            }
+            function steamStartAttention() {
+                steamStopAttention();
+                if (steamUserInput.value) return;
+                steamUserInputWrap.classList.remove('steam-attention');
+                void steamUserInputWrap.offsetWidth;
+                steamUserInputWrap.classList.add('steam-attention');
+                steamAttentionTimer = setTimeout(() => { steamStopAttention(); }, 4300);
+            }
+
+            // Tremor curto no campo com dado inválido.
+            function steamShake(el) {
+                if (!el) return;
+                el.classList.remove('steam-shake');
+                void el.offsetWidth;
+                el.classList.add('steam-shake');
+            }
+
             function steamStopPolling() {
                 if (steamState.timer) { clearInterval(steamState.timer); steamState.timer = null; }
                 steamState.polling = false;
@@ -777,6 +807,7 @@
 
             function steamReset() {
                 steamStopPolling();
+                steamStopAttention();
                 steamState.authId = null;
                 steamShowPane('form');
                 steamAlert(null);
@@ -796,13 +827,16 @@
                 if (authId) fetch(`/api/steam-auth/cancel/${encodeURIComponent(authId)}`, { method: 'POST' }).catch(() => {});
                 steamState.authId = null;
                 addAccountModal.style.display = 'none';
+                addAccountModal.classList.remove('is-open');
                 steamReset();
             }
 
             function steamOpen() {
                 steamReset();
                 addAccountModal.style.display = 'flex';
+                addAccountModal.classList.add('is-open');
                 setTimeout(() => steamUserInput.focus(), 30);
+                steamStartAttention();
             }
 
             function steamApplyState(data) {
@@ -841,8 +875,8 @@
                 const body = { mode };
                 if (mode === 'credentials') {
                     const username = steamUserInput.value.trim();
-                    if (!username) { steamAlert('Informe o usuário da Steam.', 'error'); steamUserInput.focus(); return; }
-                    if (!steamPassInput.value) { steamAlert('Informe a senha.', 'error'); steamPassInput.focus(); return; }
+                    if (!username) { steamAlert('Informe o usuário da Steam.', 'error'); steamStopAttention(); steamShake(steamUserInputWrap); steamUserInput.focus(); return; }
+                    if (!steamPassInput.value) { steamAlert('Informe a senha.', 'error'); steamShake(steamPassInputWrap); steamPassInput.focus(); return; }
                     body.username = username;
                     body.password = steamPassInput.value;
                 }
@@ -856,6 +890,8 @@
                     const data = await res.json().catch(() => ({}));
                     if (!res.ok) {
                         steamAlert(data.message || 'Não foi possível conectar à Steam.', 'error');
+                        if (mode === 'credentials') steamShake(steamPassInputWrap);
+                        steamStartAttention();
                         return;
                     }
                     if (!data.authId) { steamAlert(data.message || 'Não foi possível iniciar a conexão.', 'error'); return; }
@@ -886,6 +922,7 @@
                     const data = await res.json().catch(() => ({}));
                     if (data.state === 'ok') {
                         steamStopPolling();
+                        steamStopAttention();
                         steamState.authId = null;
                         const name = data.username || steamUserInput.value.trim() || 'Conta Steam';
                         steamSuccessName.textContent = name;
@@ -900,6 +937,7 @@
                         steamState.authId = null;
                         steamShowPane('form');
                         steamAlert(data.message || 'Não foi possível concluir a conexão.', 'error');
+                        steamStartAttention();
                         return;
                     }
                     steamApplyState(data);
@@ -913,7 +951,7 @@
             async function steamSubmitCode() {
                 if (!steamState.authId || steamState.busy) return;
                 const code = steamCodeInput.value.trim();
-                if (!code) { steamAlert('Digite o código do Steam Guard.', 'error'); steamCodeInput.focus(); return; }
+                if (!code) { steamAlert('Digite o código do Steam Guard.', 'error'); steamShake(steamCodeInputWrap); steamCodeInput.focus(); return; }
                 steamSetBusy(true);
                 steamAlert(null);
                 try {
@@ -951,6 +989,7 @@
                 el.addEventListener('keydown', (e) => { if (e.key === 'Enter') steamStart('credentials'); });
             });
             steamCodeInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') steamSubmitCode(); });
+            steamUserInput.addEventListener('input', () => { if (steamUserInput.value) steamStopAttention(); });
 
             // Modal de código do Steam Guard para contas já rodando.
             const guardModal = document.getElementById('guardModal');
@@ -1138,7 +1177,16 @@
             setInterval(() => { if (referralModal && referralModal.style.display === 'block') loadReferralAndStats(); }, 10000);
             const copyRefBtn = document.getElementById('copyRefBtn');
             if (copyRefBtn) copyRefBtn.onclick = () => {
-                const c = document.getElementById('refCodeInput'); if (c) { navigator.clipboard.writeText(c.value).then(()=>showToast('Código copiado!','info')); }
+                const c = document.getElementById('refCodeInput');
+                if (!c || !c.value) return;
+                const done = () => showToast('Código copiado!', 'info');
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    navigator.clipboard.writeText(c.value).then(done).catch(() => {
+                        c.select(); try { document.execCommand('copy'); done(); } catch (e) { showToast('Não foi possível copiar. Selecione e copie manualmente.', 'error'); }
+                    });
+                } else {
+                    c.select(); try { document.execCommand('copy'); done(); } catch (e) { showToast('Selecione o código e copie manualmente.', 'error'); }
+                }
             };
         });
     </script>

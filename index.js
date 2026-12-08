@@ -376,7 +376,9 @@ async function findReferralCode() {
 
 // Avalia risco de fraude de uma indicação (NV-3). Retorna { blocked, flags }.
 // Regras: auto-indicação, indicador banido, mesmo IP do indicador (self-farming
-// por contas do mesmo host) e anel/encadeamento (IP já usado por outro indicado).
+// por contas do mesmo host), anel/encadeamento (IP já usado por outro indicado)
+// e indicado com o mesmo IP do indicador (NAT compartilhada não é fraude, mas
+// evita multiplicar bônus com contas da mesma rede).
 async function evaluateReferralRisk({ referrer, ip, invitedUsername }) {
     const flags = [];
     if (!referrer || !referrer.username || referrer.username === invitedUsername) {
@@ -390,6 +392,13 @@ async function evaluateReferralRisk({ referrer, ip, invitedUsername }) {
             const prior = await referralsCollection.findOne({ inviterUserId: referrer._id.toString(), ip: normIp });
             if (prior) flags.push('ring-ip');
         } catch (e) { console.error("[FRAUD] Erro na checagem de anel de IP:", e.message); }
+    }
+    // Indicado com IP já visto em outra indicação concluída (2+ contas do mesmo host).
+    if (normIp && referralsCollection) {
+        try {
+            const creditedFromIp = await referralsCollection.countDocuments({ status: 'credited', ip: normIp });
+            if (creditedFromIp >= 1) flags.push('shared-ip-repeat');
+        } catch (e) { console.error("[FRAUD] Erro na checagem de IP repetido:", e.message); }
     }
     return { blocked: flags.length > 0, flags };
 }
@@ -819,6 +828,19 @@ async function finishSteamAuthSuccess(attempt) {
         return;
     }
 
+    // Gate de dono + escrita atômica na MESMA operação: o filtro exige que a conta
+    // seja do próprio usuário (ou esteja sem dono), então um documento órfão ou uma
+    // corrida de check-then-write não permitem tomada de posse da conta de outro
+    // usuário. A chave é cega: se o filtro não casar, nada é escrito.
+    const ownedFilter = {
+        username: accountName,
+        $or: [
+            { ownerUserID: attempt.userId },
+            { ownerUserID: null },
+            { ownerUserID: { $exists: false } }
+        ]
+    };
+    // Pré-checagem só para dar uma mensagem clara quando a conta já é de outro dono.
     const existing = await accountsCollection.findOne({ username: accountName });
     if (existing && existing.ownerUserID && existing.ownerUserID !== attempt.userId) {
         attempt.state = 'error';
@@ -836,21 +858,20 @@ async function finishSteamAuthSuccess(attempt) {
             return;
         }
     }
-    if (existing) {
-        // O token substitui a senha: remove credenciais antigas do banco.
-        await accountsCollection.updateOne(
-            { username: accountName },
-            { $set: { refreshToken: encToken, steamId, updatedAt: new Date() }, $unset: { password: "", sentryFileHash: "" } }
-        );
-    } else {
-        await accountsCollection.insertOne({
-            username: accountName,
-            refreshToken: encToken,
-            steamId,
-            games: [730],
-            settings: {},
-            ownerUserID: attempt.userId
-        });
+    // O token substitui a senha: remove credenciais antigas do banco.
+    // findOneAndUpdate é atômico (find + update em um único passo no servidor).
+    const upsertRes = await accountsCollection.findOneAndUpdate(
+        ownedFilter,
+        {
+            $set: { refreshToken: encToken, steamId, updatedAt: new Date(), ownerUserID: attempt.userId },
+            $unset: { password: "", sentryFileHash: "" }
+        },
+        { upsert: true, returnDocument: 'after' }
+    );
+    if (!upsertRes || !upsertRes.value) {
+        attempt.state = 'error';
+        attempt.message = 'Não foi possível vincular a conta. Tente novamente.';
+        return;
     }
 
     if (!liveAccounts[accountName]) {
@@ -933,6 +954,20 @@ const steamAuthJanitor = setInterval(() => {
 }, 60 * 1000);
 if (steamAuthJanitor.unref) steamAuthJanitor.unref();
 
+// Teto de tentativas de login Steam POR USUÁRIO. O limite por IP sozinho não
+// protege o IP de saída do servidor (é a Steam que aplica bloqueio nele): quem
+// rotaciona IP escapa, e vários usuários atrás do mesmo NAT dividem um orçamento.
+// Aqui cada sessão autenticada tem no máximo N tentativas ativas ao mesmo tempo.
+const STEAM_AUTH_MAX_PER_USER = 3;
+function steamAuthPerUserOk(userId) {
+    let active = 0;
+    for (const attempt of steamAuthAttempts.values()) {
+        if (attempt.userId === userId) active++;
+        if (active >= STEAM_AUTH_MAX_PER_USER) return false;
+    }
+    return true;
+}
+
 // --- FUNÇÕES CORE DB ---
 async function connectToDB() { 
     try { 
@@ -956,7 +991,18 @@ async function connectToDB() {
         await usersCollection.createIndex({ registrationIP: 1 });
         await usersCollection.createIndex({ referralCode: 1 }, { unique: true, partialFilterExpression: { referralCode: { $type: 'string' } } });
         await purchasesCollection.createIndex({ userId: 1, status: 1 }); 
-        await purchasesCollection.createIndex({ paymentId: 1 }, { sparse: true }); 
+        await purchasesCollection.createIndex({ paymentId: 1 }, { sparse: true });
+        // username é a chave de todas as rotas de conta: precisa de índice único
+        // para impedir documentos duplicados da mesma conta Steam com donos
+        // diferentes (corrida de check-then-write). Criação com unique falha se
+        // já existirem duplicatas — nesse caso o startup loga e segue (o índice
+        // fica apenas não-único, sem derrubar o boot).
+        try {
+            await accountsCollection.createIndex({ username: 1 }, { unique: true, collation: { locale: 'en', strength: 2 } });
+        } catch (e) {
+            console.error('[DB] Não foi possível criar índice único em accounts.username:', e.message);
+            try { await accountsCollection.createIndex({ username: 1 }, { collation: { locale: 'en', strength: 2 } }); } catch (e2) {}
+        }
         await accountsCollection.createIndex({ ownerUserID: 1 }); 
         await referralsCollection.createIndex({ inviterUserId: 1, ip: 1 }); 
         await referralsCollection.createIndex({ status: 1, createdAt: 1 }); 
@@ -1837,7 +1883,11 @@ const purchase = { userId, username, planId, price: parseFloat(price.toFixed(2))
     }
 }));apiRouter.get('/user-info', ah(async (req, res) => { const user = await ensureUserPlanStatus(req.session.userId); if (!user) return res.status(404).json({ message: "Erro." }); let fh = user.plan === 'free' ? Math.ceil((user.freeHoursRemaining + (user.bonusHoursRemaining || 0)) / 60000) : 0; const limits = getUserLimits(user); res.json({ username: user.username, plan: user.plan, freeHoursRemaining: fh, planExpiresAt: user.planExpiresAt, gameLimit: limits.games, accountLimit: limits.accounts, currentIP: getIpAndCountry(req).ip }); }));
 apiRouter.get('/status', (req, res) => { const accs = {}; for(const u in liveAccounts) { if(liveAccounts[u].ownerUserID === req.session.userId) { const a = liveAccounts[u]; accs[u] = { username: a.username, status: a.status, games: a.games, settings: publicSettings(a.settings), uptime: a.sessionStartTime ? Date.now() - a.sessionStartTime : 0, hasToken: !!a.encryptedRefreshToken, steamId: a.steamId || null }; } } res.json({ accounts: accs }); });
-apiRouter.post('/add-account', addAccountLimiter, ah(async (req, res) => { const { username, password } = req.body || {}; if (!isUsername(username)) return res.status(400).json({ message: "Usuário deve ter 3-32 caracteres (letras, números, . _ -)." }); if (!isStr(password, 1, 128)) return res.status(400).json({ message: "Usuário ou senha inválidos." }); const uname = username.trim(); const uid = req.session.userId; const user = await ensureUserPlanStatus(uid); if (!user) return res.status(401).json({ message: "Sessão inválida." }); if (user.isBanned) return res.status(403).json({ message: "Conta banida." }); const count = await accountsCollection.countDocuments({ ownerUserID: uid }); const limits = getUserLimits(user); if (count >= limits.accounts) return res.status(403).json({ message: `Limite atingido.` }); if (await accountsCollection.findOne({ username: uname })) return res.status(400).json({ message: "Já existe." }); const ep = encrypt(password); if (!ep) return res.status(500).json({ message: "Erro interno. Tente novamente." }); await accountsCollection.insertOne({ username: uname, password: ep, games: [730], settings: {}, ownerUserID: uid }); liveAccounts[uname] = { username: uname, encryptedPassword: ep, games: [730], settings: {}, status: 'Parado', ownerUserID: uid }; res.json({ message: "OK" }); }));
+// Fluxo antigo (usuário + senha salva): descontinuado. A senha não pode ser
+// persistida — o novo fluxo guarda apenas o refresh token (POST /api/steam-auth/start).
+apiRouter.post('/add-account', addAccountLimiter, ah(async (req, res) => {
+    return res.status(410).json({ message: "Use o botão \"Adicionar Conta\" e conecte pelo modal (QR Code ou login com 2FA)." });
+}));
 apiRouter.post('/start/:username', ah(async (req, res) => { const u = req.params.username; if (!isStr(u, 1, 64)) return res.status(404).json({ message: "Erro." }); const acc = liveAccounts[u]; if (!acc || acc.ownerUserID !== req.session.userId) return res.status(404).json({ message: "Erro." }); const user = await ensureUserPlanStatus(req.session.userId); if (!user) return res.status(401).json({ message: "Sessão inválida." }); if (user.plan === 'free' && user.freeHoursRemaining <= 0 && (user.bonusHoursRemaining || 0) <= 0) return res.status(403).json({ message: "Sem tempo." }); const limits = getUserLimits(user); if (acc.games.length > limits.games) return res.status(403).json({ message: "Limite jogos." }); let activeCount = 0; for (const k in liveAccounts) { const s = liveAccounts[k].status; if (liveAccounts[k].ownerUserID === req.session.userId && (s === 'Rodando' || s.startsWith('Iniciando') || s.startsWith('Pendente'))) activeCount++; } if (activeCount >= limits.accounts) return res.status(403).json({ message: "Limite contas online." }); try { const token = acc.encryptedRefreshToken ? decrypt(acc.encryptedRefreshToken) : null; const pass = token ? null : decrypt(acc.encryptedPassword); if (token || pass) { startWorkerForAccount({ ...acc, refreshToken: token, password: pass }); res.json({ message: "OK" }); } else res.status(500).json({ message: "Conta sem credencial válida. Reconecte a conta." }); } catch (e) { res.status(500).json({ message: "Erro interno." }); } }));
 apiRouter.post('/stop/:username', (req, res) => { const u = req.params.username; if (!isStr(u, 1, 64)) return res.status(404).json({ message: "Erro." }); const acc = liveAccounts[u]; if (acc && acc.ownerUserID === req.session.userId) { acc.manual_logout = true; cleanupAccount(acc); acc.status = "Parado"; res.json({ message: "OK" }); } else res.status(404).json({ message: "Erro." }); });
 apiRouter.delete('/remove-account/:username', ah(async (req, res) => { const u = req.params.username; if (!isStr(u, 1, 64)) return res.status(404).json({ message: "Erro." }); for (const [authId, pending] of steamAuthAttempts.entries()) { if (pending.userId === req.session.userId && pending.username === u) { cancelSteamAuth(authId); steamAuthAttempts.delete(authId); } } if (liveAccounts[u] && liveAccounts[u].ownerUserID === req.session.userId) { liveAccounts[u].manual_logout = true; cleanupAccount(liveAccounts[u]); delete liveAccounts[u]; } await accountsCollection.deleteOne({ username: u, ownerUserID: req.session.userId }); res.json({ message: "OK" }); }));
@@ -1898,6 +1948,7 @@ apiRouter.post('/steam-auth/start', steamAuthLimiter, ah(async (req, res) => {
     const user = await ensureUserPlanStatus(uid);
     if (!user) return res.status(401).json({ message: "Sessão inválida." });
     if (user.isBanned) return res.status(403).json({ message: "Conta banida." });
+    if (!steamAuthPerUserOk(uid)) return res.status(429).json({ message: "Você já tem conexões Steam em andamento. Aguarde concluir ou cancelar." });
 
     let uname = null;
     if (authMode === 'credentials') {
