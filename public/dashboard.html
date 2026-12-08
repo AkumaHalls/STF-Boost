@@ -8,14 +8,14 @@
     <link rel="icon" href="/favicon.ico" sizes="32x32">
     <link rel="icon" type="image/png" href="/logo-80.png">
     <link rel="stylesheet" href="/fonts.css?v=1">
-    <link rel="stylesheet" href="/style.css?v=2.3"> 
+    <link rel="stylesheet" href="/style.css?v=2.5"> 
     <script async defer src="https://akuma-labs.duckdns.org/tracker.js" data-website-id="cmnf7gbzi000c45uwzu1aio1m"></script>
 </head>
 <body class="panel-page">
 
     <div id="globalAlert" class="global-alert" style="display: none;">
         <span id="globalAlertMessage"></span>
-        <button class="alert-close">×</button>
+        <button class="alert-close">Ã—</button>
     </div>
 
     <div id="effectsContainer"></div>
@@ -90,6 +90,110 @@
             </div>
         </main> 
     </div> 
+
+    <div id="addAccountModal" class="modal steam-overlay">
+        <div class="steam-card" role="dialog" aria-modal="true" aria-labelledby="steamModalTitle">
+            <button type="button" class="steam-close" id="closeAddAccountModal" aria-label="Fechar">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M6 6l12 12"/></svg>
+            </button>
+
+            <h2 id="steamModalTitle" class="steam-title">Conectar perfil Steam</h2>
+
+            <div id="steamAuthAlert" class="steam-alert" role="alert" style="display:none;"></div>
+
+            <div id="steamSuccessBox" style="display:none;">
+                <div class="steam-profile">
+                    <span class="steam-avatar" id="steamAvatar">?</span>
+                    <span id="steamSuccessName">username</span>
+                </div>
+                <div class="steam-row-end">
+                    <button type="button" class="steam-btn" id="steamSuccessClose">Fechar</button>
+                </div>
+            </div>
+
+            <div id="steamAuthForm">
+                <div class="steam-field">
+                    <label for="steamUserInput">Usuário Steam</label>
+                    <div class="steam-input-wrap">
+                        <input type="text" id="steamUserInput" autocomplete="username" maxlength="32" spellcheck="false">
+                    </div>
+                </div>
+
+                <div class="steam-field">
+                    <label for="steamPassInput">Senha</label>
+                    <div class="steam-input-wrap">
+                        <input type="password" id="steamPassInput" autocomplete="current-password" maxlength="128">
+                    </div>
+                </div>
+
+                <div class="steam-row-end">
+                    <button type="button" class="steam-btn" id="steamCredStart">Conectar</button>
+                </div>
+
+                <div class="steam-or"><span>OU</span></div>
+
+                <p class="steam-hint">Quem usa o aplicativo da Steam pode entrar escaneando um código QR.</p>
+
+                <div class="steam-center">
+                    <button type="button" class="steam-btn steam-btn-qr" id="steamQrStart">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.75 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 0 1 3.75 9.375v-4.5ZM3.75 14.625c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5a1.125 1.125 0 0 1-1.125-1.125v-4.5ZM13.5 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 0 1 13.5 9.375v-4.5Z"/><path d="M6.75 6.75h.75v.75h-.75v-.75ZM6.75 16.5h.75v.75h-.75v-.75ZM16.5 6.75h.75v.75h-.75v-.75ZM13.5 13.5h.75v.75h-.75v-.75ZM13.5 19.5h.75v.75h-.75v-.75ZM19.5 13.5h.75v.75h-.75v-.75ZM19.5 19.5h.75v.75h-.75v-.75ZM16.5 16.5h.75v.75h-.75v-.75Z"/></svg>
+                        Mostrar código QR
+                    </button>
+                </div>
+            </div>
+
+            <div id="steamAuthWaiting" style="display:none;">
+                <div class="steam-wait-head">
+                    <span class="steam-spinner"></span>
+                    <span id="steamWaitTitle">Conectando à Steam...</span>
+                </div>
+
+                <div class="steam-center" id="steamQrWrap" style="display:none;">
+                    <img id="steamQrLive" class="steam-qr" alt="Código QR da Steam">
+                </div>
+
+                <div id="steamCodeBox" style="display:none;">
+                    <label for="steamCodeInput">Código do Steam Guard <span class="steam-opt" id="steamCodeOptional" style="display:none;">(opcional)</span></label>
+                    <div class="steam-code-row">
+                        <div class="steam-input-wrap">
+                            <input type="text" id="steamCodeInput" inputmode="text" maxlength="8" autocomplete="one-time-code" spellcheck="false">
+                        </div>
+                        <button type="button" class="steam-btn" id="steamCodeSubmit">Enviar</button>
+                    </div>
+                </div>
+
+                <p class="steam-hint" id="steamWaitHelp"></p>
+
+                <div class="steam-center">
+                    <button type="button" class="steam-btn steam-btn-ghost" id="steamCancel">Cancelar</button>
+                </div>
+            </div>
+
+            <div class="steam-security" id="steamSecurityBox">
+                <span>Precisa de uma etapa extra de segurança?</span>
+                <a href="/guia" target="_blank" rel="noopener" class="steam-btn steam-btn-sm">Ver guia</a>
+            </div>
+        </div>
+    </div>
+
+    <div id="guardModal" class="modal steam-overlay">
+        <div class="steam-card" role="dialog" aria-modal="true" aria-labelledby="guardModalTitle">
+            <button type="button" class="steam-close" id="closeGuardModal" aria-label="Fechar">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M6 6l12 12"/></svg>
+            </button>
+            <h2 id="guardModalTitle" class="steam-title">Código Steam Guard</h2>
+            <div id="guardAlert" class="steam-alert" role="alert" style="display:none;"></div>
+            <div class="steam-field">
+                <label for="guardCodeInput">Código de 5 caracteres do app da Steam ou do e-mail</label>
+                <div class="steam-input-wrap">
+                    <input type="text" id="guardCodeInput" maxlength="8" autocomplete="one-time-code" spellcheck="false" style="text-align:center;letter-spacing:6px;text-transform:uppercase;font-size:18px;">
+                </div>
+            </div>
+            <div class="steam-row-end">
+                <button type="button" class="steam-btn" id="guardSubmit">Enviar código</button>
+            </div>
+        </div>
+    </div>
 
     <div id="gamesModal" class="modal">
         <div class="modal-content" style="width: 90%; max-width: 600px;">
@@ -317,9 +421,9 @@
                 if (effectInterval) clearInterval(effectInterval);
                 let symbol = '', className = '', intervalTime = 500;
                 
-                if (plan === 'halloween') { symbol = '🦇'; className = 'bat'; intervalTime = 800; }
-                else if (plan === 'christmas') { symbol = '❄️'; className = 'snow'; intervalTime = 300; }
-                else if (plan === 'newyear') { symbol = '✨'; className = 'sparkle'; intervalTime = 600; }
+                if (plan === 'halloween') { symbol = 'ðŸ¦‡'; className = 'bat'; intervalTime = 800; }
+                else if (plan === 'christmas') { symbol = '�„️'; className = 'snow'; intervalTime = 300; }
+                else if (plan === 'newyear') { symbol = 'âœ¨'; className = 'sparkle'; intervalTime = 600; }
                 else return; 
                 
                 effectInterval = setInterval(() => {
@@ -345,7 +449,7 @@
                     currentUserPlan = data.plan;
                     currentUserGameLimit = data.gameLimit; 
 
-                    // ATUALIZAÇÃO DO IP
+                    // ATUALIZAÃ‡ÃƒO DO IP
                     if (userIpDisplay && data.currentIP) {
                         userIpDisplay.textContent = data.currentIP;
                     }
@@ -442,7 +546,7 @@
                         
                         const btnGuard = document.createElement('button'); btnGuard.innerHTML=icons.guard+"Guard"; 
                         if (acc.status.includes("Guard")) btnGuard.classList.add('pulse-attention'); 
-                        btnGuard.onclick=()=>{const c=prompt('Código Steam Guard:');if(c)fetch(`/api/submit-guard/${encodeURIComponent(acc.username)}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:c})}).then(r=>r.json()).then(d=>showToast(d.message, r.ok?'info':'error'));};
+                        btnGuard.onclick=()=>{ if (window.openGuardModal) window.openGuardModal(acc.username); else { const c=prompt('Código Steam Guard:'); if(c) fetch(`/api/submit-guard/${encodeURIComponent(acc.username)}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:c})}).then(r=>r.json()).then(d=>showToast(d.message, r.ok?'info':'error')); } };
                         
                         const btnGames = document.createElement('button'); btnGames.innerHTML=icons.games+"Jogos"; 
                         btnGames.onclick=()=>{ 
@@ -469,7 +573,7 @@
                             document.getElementById('autoAcceptFriendsToggle').checked = s.autoAcceptFriends;
                             document.getElementById('autoReloginToggle').checked = s.autoRelogin;
                             document.getElementById('sharedSecretInput').value = '';
-                            document.getElementById('sharedSecretInput').placeholder = s.hasSharedSecret ? 'Salvo ✓ (deixe vazio para manter)' : 'Shared Secret (2FA)';
+                            document.getElementById('sharedSecretInput').placeholder = s.hasSharedSecret ? 'Salvo âœ“ (deixe vazio para manter)' : 'Shared Secret (2FA)';
                             const cf = document.getElementById('cardFarmerToggle');
                             if (cf) cf.checked = !!s.cardFarmer;
                             
@@ -515,7 +619,7 @@
                         accountsTableBody.appendChild(row);
                     }
 
-                    if (summaryDiv) summaryDiv.innerHTML = `<div style="display: flex; gap: 20px;"><div style="color: #90ee90;">⚡ Farmando: <strong>${runningCount}</strong></div><div style="color: #ff6B6B;">🛑 Parados: <strong>${stoppedCount}</strong></div><div style="color: #ffd700;">⚠️ Atenção: <strong>${attentionCount}</strong></div></div>`;
+                    if (summaryDiv) summaryDiv.innerHTML = `<div style="display: flex; gap: 20px;"><div style="color: #90ee90;">âš¡ Farmando: <strong>${runningCount}</strong></div><div style="color: #ff6B6B;">ðŸ›‘ Parados: <strong>${stoppedCount}</strong></div><div style="color: #ffd700;">âš ️ Atenção: <strong>${attentionCount}</strong></div></div>`;
                     if(document.getElementById('selectAllCheckbox')) document.getElementById('selectAllCheckbox').checked = selectAllState;
                     updateBulkButtons();
                     loadReferralAndStats();
@@ -622,12 +726,284 @@
             }
             appIdsInput.addEventListener('input', updateGameLimitText);
 
-            addAccountButton.addEventListener('click', async () => {
-                const u = prompt("User Steam:"); if(!u)return;
-                const p = prompt("Senha:"); if(!p)return;
-                const res = await fetch('/api/add-account', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:u,password:p})});
-                const d = await res.json(); showToast(d.message, res.ok?'info':'error'); updateUI();
+            // --- Conexão Steam: QR Code / usuário + senha + 2FA ---
+            const addAccountModal = document.getElementById('addAccountModal');
+            const steamAuthAlert = document.getElementById('steamAuthAlert');
+            const steamAuthForm = document.getElementById('steamAuthForm');
+            const steamAuthWaiting = document.getElementById('steamAuthWaiting');
+            const steamSuccessBox = document.getElementById('steamSuccessBox');
+            const steamSecurityBox = document.getElementById('steamSecurityBox');
+            const steamUserInput = document.getElementById('steamUserInput');
+            const steamPassInput = document.getElementById('steamPassInput');
+            const steamCredStart = document.getElementById('steamCredStart');
+            const steamQrStart = document.getElementById('steamQrStart');
+            const steamQrLive = document.getElementById('steamQrLive');
+            const steamQrWrap = document.getElementById('steamQrWrap');
+            const steamCodeBox = document.getElementById('steamCodeBox');
+            const steamCodeInput = document.getElementById('steamCodeInput');
+            const steamCodeSubmit = document.getElementById('steamCodeSubmit');
+            const steamCodeOptional = document.getElementById('steamCodeOptional');
+            const steamWaitTitle = document.getElementById('steamWaitTitle');
+            const steamWaitHelp = document.getElementById('steamWaitHelp');
+            const steamCancelBtn = document.getElementById('steamCancel');
+            const steamSuccessName = document.getElementById('steamSuccessName');
+            const steamAvatar = document.getElementById('steamAvatar');
+
+            const steamState = { authId: null, timer: null, busy: false, polling: false };
+
+            function steamShowPane(pane) {
+                steamAuthForm.style.display = pane === 'form' ? 'block' : 'none';
+                steamAuthWaiting.style.display = pane === 'waiting' ? 'block' : 'none';
+                steamSuccessBox.style.display = pane === 'success' ? 'block' : 'none';
+                steamSecurityBox.style.display = pane === 'success' ? 'none' : 'flex';
+            }
+
+            function steamAlert(message, type) {
+                if (!message) { steamAuthAlert.style.display = 'none'; steamAuthAlert.textContent = ''; return; }
+                steamAuthAlert.className = 'steam-alert' + (type === 'error' ? ' error' : '');
+                steamAuthAlert.textContent = message;
+                steamAuthAlert.style.display = 'block';
+            }
+
+            function steamStopPolling() {
+                if (steamState.timer) { clearInterval(steamState.timer); steamState.timer = null; }
+                steamState.polling = false;
+            }
+
+            function steamSetBusy(busy) {
+                steamState.busy = busy;
+                [steamCredStart, steamQrStart, steamCodeSubmit, steamCancelBtn].forEach(b => { if (b) b.disabled = busy; });
+            }
+
+            function steamReset() {
+                steamStopPolling();
+                steamState.authId = null;
+                steamShowPane('form');
+                steamAlert(null);
+                steamQrWrap.style.display = 'none';
+                steamQrLive.removeAttribute('src');
+                steamCodeBox.style.display = 'none';
+                steamCodeInput.value = '';
+                steamWaitTitle.textContent = 'Conectando à Steam...';
+                steamWaitHelp.textContent = '';
+                steamPassInput.value = '';
+                steamSetBusy(false);
+            }
+
+            function steamClose() {
+                const authId = steamState.authId;
+                steamStopPolling();
+                if (authId) fetch(`/api/steam-auth/cancel/${encodeURIComponent(authId)}`, { method: 'POST' }).catch(() => {});
+                steamState.authId = null;
+                addAccountModal.style.display = 'none';
+                steamReset();
+            }
+
+            function steamOpen() {
+                steamReset();
+                addAccountModal.style.display = 'flex';
+                setTimeout(() => steamUserInput.focus(), 30);
+            }
+
+            function steamApplyState(data) {
+                if (data.authId) steamState.authId = data.authId;
+                if (data.state === 'qr') {
+                    if (data.qrDataUrl) steamQrLive.src = data.qrDataUrl;
+                    steamQrWrap.style.display = 'flex';
+                    steamCodeBox.style.display = 'none';
+                    steamWaitTitle.textContent = 'Aguardando leitura do QR code';
+                    steamWaitHelp.textContent = 'Abra o app da Steam, toque em Steam Guard e escolha "Escanear código".';
+                } else if (data.state === 'code') {
+                    steamQrWrap.style.display = 'none';
+                    steamCodeBox.style.display = 'block';
+                    steamWaitTitle.textContent = 'Verificação em duas etapas';
+                    steamWaitHelp.textContent = data.message || 'Digite o código do Steam Guard.';
+                } else if (data.state === 'confirm') {
+                    steamQrWrap.style.display = 'none';
+                    steamCodeBox.style.display = 'none';
+                    steamWaitTitle.textContent = 'Aprove o login no app da Steam';
+                    steamWaitHelp.textContent = data.message || 'Confirme a entrada no aplicativo da Steam.';
+                } else if (data.state === 'starting') {
+                    steamWaitTitle.textContent = 'Conectando à Steam...';
+                    steamWaitHelp.textContent = '';
+                }
+                if (Array.isArray(data.actions)) {
+                    const hasCode = data.actions.some(a => Number(a.type) === 2 || Number(a.type) === 3);
+                    const hasConfirm = data.actions.some(a => Number(a.type) === 4 || Number(a.type) === 5);
+                    if (hasCode && data.state !== 'ok') steamCodeBox.style.display = 'block';
+                    steamCodeOptional.style.display = hasConfirm ? 'inline' : 'none';
+                }
+            }
+
+            async function steamStart(mode) {
+                if (steamState.busy) return;
+                steamAlert(null);
+                const body = { mode };
+                if (mode === 'credentials') {
+                    const username = steamUserInput.value.trim();
+                    if (!username) { steamAlert('Informe o usuário da Steam.', 'error'); steamUserInput.focus(); return; }
+                    if (!steamPassInput.value) { steamAlert('Informe a senha.', 'error'); steamPassInput.focus(); return; }
+                    body.username = username;
+                    body.password = steamPassInput.value;
+                }
+                steamSetBusy(true);
+                try {
+                    const res = await fetch('/api/steam-auth/start', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(body)
+                    });
+                    const data = await res.json().catch(() => ({}));
+                    if (!res.ok) {
+                        steamAlert(data.message || 'Não foi possível conectar à Steam.', 'error');
+                        return;
+                    }
+                    if (!data.authId) { steamAlert(data.message || 'Não foi possível iniciar a conexão.', 'error'); return; }
+                    steamState.authId = data.authId;
+                    steamShowPane('waiting');
+                    steamApplyState(data);
+                    steamStopPolling();
+                    steamState.timer = setInterval(steamPoll, 1800);
+                } catch (e) {
+                    steamAlert('Falha de conexão. Tente novamente.', 'error');
+                } finally {
+                    steamSetBusy(false);
+                }
+            }
+
+            async function steamPoll() {
+                if (!steamState.authId || steamState.polling) return;
+                steamState.polling = true;
+                try {
+                    const res = await fetch(`/api/steam-auth/status/${encodeURIComponent(steamState.authId)}`);
+                    if (res.status === 404) {
+                        steamStopPolling();
+                        steamState.authId = null;
+                        steamShowPane('form');
+                        steamAlert('A sessão expirou. Tente novamente.', 'error');
+                        return;
+                    }
+                    const data = await res.json().catch(() => ({}));
+                    if (data.state === 'ok') {
+                        steamStopPolling();
+                        steamState.authId = null;
+                        const name = data.username || steamUserInput.value.trim() || 'Conta Steam';
+                        steamSuccessName.textContent = name;
+                        steamAvatar.textContent = name.charAt(0);
+                        steamShowPane('success');
+                        steamAlert(null);
+                        updateUI();
+                        return;
+                    }
+                    if (data.state === 'timeout' || data.state === 'error' || data.state === 'cancelled') {
+                        steamStopPolling();
+                        steamState.authId = null;
+                        steamShowPane('form');
+                        steamAlert(data.message || 'Não foi possível concluir a conexão.', 'error');
+                        return;
+                    }
+                    steamApplyState(data);
+                } catch (e) {
+                    // Falha transitória de rede: mantém o polling.
+                } finally {
+                    steamState.polling = false;
+                }
+            }
+
+            async function steamSubmitCode() {
+                if (!steamState.authId || steamState.busy) return;
+                const code = steamCodeInput.value.trim();
+                if (!code) { steamAlert('Digite o código do Steam Guard.', 'error'); steamCodeInput.focus(); return; }
+                steamSetBusy(true);
+                steamAlert(null);
+                try {
+                    const res = await fetch(`/api/steam-auth/code/${encodeURIComponent(steamState.authId)}`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ code })
+                    });
+                    const data = await res.json().catch(() => ({}));
+                    if (!res.ok) {
+                        steamAlert(data.message || 'Código inválido. Tente novamente.', 'error');
+                        steamCodeInput.select();
+                        return;
+                    }
+                    steamCodeInput.value = '';
+                    steamCodeBox.style.display = 'none';
+                    steamWaitTitle.textContent = 'Código enviado';
+                    steamWaitHelp.textContent = 'Aguardando confirmação da Steam...';
+                } catch (e) {
+                    steamAlert('Falha de conexão. Tente novamente.', 'error');
+                } finally {
+                    steamSetBusy(false);
+                }
+            }
+
+            addAccountButton.addEventListener('click', steamOpen);
+            document.getElementById('closeAddAccountModal').addEventListener('click', steamClose);
+            document.getElementById('steamSuccessClose').addEventListener('click', steamClose);
+            steamCredStart.addEventListener('click', () => steamStart('credentials'));
+            steamQrStart.addEventListener('click', () => steamStart('qr'));
+            steamCodeSubmit.addEventListener('click', steamSubmitCode);
+            steamCancelBtn.addEventListener('click', steamClose);
+            addAccountModal.addEventListener('click', (e) => { if (e.target === addAccountModal) steamClose(); });
+            [steamUserInput, steamPassInput].forEach(el => {
+                el.addEventListener('keydown', (e) => { if (e.key === 'Enter') steamStart('credentials'); });
             });
+            steamCodeInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') steamSubmitCode(); });
+
+            // Modal de código do Steam Guard para contas já rodando.
+            const guardModal = document.getElementById('guardModal');
+            const guardCodeInput = document.getElementById('guardCodeInput');
+            const guardAlert = document.getElementById('guardAlert');
+            const guardSubmit = document.getElementById('guardSubmit');
+            let guardTarget = null;
+
+            function openGuardModal(username) {
+                guardTarget = username;
+                guardCodeInput.value = '';
+                guardAlert.style.display = 'none';
+                guardModal.style.display = 'flex';
+                setTimeout(() => guardCodeInput.focus(), 30);
+            }
+            function closeGuardModal() {
+                guardModal.style.display = 'none';
+                guardTarget = null;
+            }
+            async function submitGuardCode() {
+                if (!guardTarget) return;
+                const code = guardCodeInput.value.trim();
+                if (!code) { guardAlert.className = 'steam-alert error'; guardAlert.textContent = 'Digite o código.'; guardAlert.style.display = 'block'; return; }
+                guardSubmit.disabled = true;
+                try {
+                    const res = await fetch(`/api/submit-guard/${encodeURIComponent(guardTarget)}`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ code })
+                    });
+                    const data = await res.json().catch(() => ({}));
+                    if (!res.ok) {
+                        guardAlert.className = 'steam-alert error';
+                        guardAlert.textContent = data.message || 'Código inválido.';
+                        guardAlert.style.display = 'block';
+                        return;
+                    }
+                    showToast('Código enviado.', 'info');
+                    closeGuardModal();
+                    updateUI();
+                } catch (e) {
+                    guardAlert.className = 'steam-alert error';
+                    guardAlert.textContent = 'Falha de conexão.';
+                    guardAlert.style.display = 'block';
+                } finally {
+                    guardSubmit.disabled = false;
+                }
+            }
+            document.getElementById('closeGuardModal').addEventListener('click', closeGuardModal);
+            guardSubmit.addEventListener('click', submitGuardCode);
+            guardCodeInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') submitGuardCode(); });
+            guardModal.addEventListener('click', (e) => { if (e.target === guardModal) closeGuardModal(); });
+            window.openGuardModal = openGuardModal;
 
             // Modais
             const hideGamesModal = () => { gamesModal.style.display='none'; };

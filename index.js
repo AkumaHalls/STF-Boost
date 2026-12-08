@@ -15,6 +15,8 @@ const cors = require('cors');
 const rateLimit = require('express-rate-limit');
 const SteamUser = require('steam-user');
 const SteamTotp = require('steam-totp');
+const { LoginSession, EAuthTokenPlatformType } = require('steam-session');
+const QRCode = require('qrcode');
 
 console.log("[SYSTEM] Inicializando módulos...");
 
@@ -116,6 +118,7 @@ const resetLimiter = makeLimiter({ windowMs: 60 * 60 * 1000, max: 5, message: { 
 const apiLimiter = makeLimiter({ windowMs: 1 * 60 * 1000, max: 300, message: { message: "Muitas requisições. Aguarde." }});
 const sensitiveLimiter = makeLimiter({ windowMs: 15 * 60 * 1000, max: 20, message: { message: "Muitas ações sensíveis. Aguarde." }});
 const addAccountLimiter = makeLimiter({ windowMs: 60 * 60 * 1000, max: 5, message: { message: "Muitas adições de conta por hora." }});
+const steamAuthLimiter = makeLimiter({ windowMs: 15 * 60 * 1000, max: 20, message: { message: "Muitas tentativas de conexão Steam. Aguarde." }});
 const checkoutLimiter = makeLimiter({ windowMs: 15 * 60 * 1000, max: 30, message: { message: "Muitas verificações de pagamento. Aguarde." }});
 const webhookLimiter = makeLimiter({ windowMs: 1 * 60 * 1000, max: 60, message: { message: "Muitas tentativas de webhook." }});
 
@@ -556,7 +559,16 @@ function farmGames(acc) {
 
 function handleLoginError(acc, erroMsg, password) {
     acc.isLoggingIn = false;
-    if (erroMsg.includes('InvalidPassword')) {
+    if (erroMsg.includes('InvalidPassword') || erroMsg.includes('AccessDenied') || erroMsg.includes('Expired')) {
+        if (acc.refreshToken) {
+            // Token revogado/expirado (troca de senha, "desconectar dispositivos", etc.).
+            // Descarta o token e pede reconexão em vez de insistir com credencial morta.
+            acc.refreshToken = null;
+            acc.encryptedRefreshToken = null;
+            if (accountsCollection) accountsCollection.updateOne({ username: acc.username }, { $unset: { refreshToken: "" } }).catch(() => {});
+            acc.status = "Reconectar conta";
+            return;
+        }
         acc.status = "Erro: Senha Inválida";
         return;
     }
@@ -578,8 +590,11 @@ function handleLoginError(acc, erroMsg, password) {
 function performLogin(acc, password) {
     if (acc.isLoggingIn || (acc.client && acc.client.steamID)) return;
     acc.isLoggingIn = true;
-    const logonOptions = { accountName: acc.username, password: password, autoRelogin: false };
-    if (acc.sentryFileHash) logonOptions.shaSentryfile = Buffer.from(acc.sentryFileHash, 'base64');
+    // Preferência: token de sessão (steam-session). Não exige senha nem 2FA a cada reconexão.
+    const logonOptions = acc.refreshToken
+        ? { refreshToken: acc.refreshToken, autoRelogin: false }
+        : { accountName: acc.username, password: password, autoRelogin: false };
+    if (!acc.refreshToken && acc.sentryFileHash) logonOptions.shaSentryfile = Buffer.from(acc.sentryFileHash, 'base64');
     
     console.log(`[${acc.username}] Conectando...`);
     try { acc.client.logOn(logonOptions); } 
@@ -716,6 +731,8 @@ async function startWorkerForAccount(accountData) {
     acc.status = "Iniciando...";
     acc.manual_logout = false;
     acc.retryCount = 0;
+    acc.refreshToken = accountData.refreshToken || null;
+    acc.encryptedRefreshToken = accountData.encryptedRefreshToken || null;
     acc.client = new SteamUser({ enablePicsCache: false });
 
     await sanitizeGatedSettingsForOwner(acc);
@@ -724,6 +741,197 @@ async function startWorkerForAccount(accountData) {
     performLogin(acc, accountData.password);
 }
 
+
+// --- LOGIN STEAM: QR CODE, 2FA E TOKEN DE SESSÃO ---
+// Usa o serviço oficial de autenticação da Steam (mesma família do SteamKit), em vez de
+// guardar senha para sempre. Fluxos suportados:
+//   qr          -> escaneia o QR no app da Steam (não precisa digitar senha)
+//   credentials -> usuário + senha; se a conta tiver 2FA, pede código ou aprovação no celular
+// Ao autenticar, guardamos somente o refresh token (cifrado), nunca a senha.
+const steamAuthAttempts = new Map(); // authId -> tentativa (QR não tem usuário antes do login)
+
+const GUARD_TYPE = { EmailCode: 2, DeviceCode: 3, DeviceConfirmation: 4 };
+
+function classifySteamGuardActions(validActions) {
+    const types = (validActions || []).map(a => Number(a.type));
+    if (types.includes(GUARD_TYPE.DeviceConfirmation)) return 'confirm';
+    if (types.includes(GUARD_TYPE.DeviceCode) || types.includes(GUARD_TYPE.EmailCode)) return 'code';
+    return 'confirm';
+}
+
+function friendlySteamAuthError(message) {
+    const m = String(message || '');
+    if (/InvalidPassword/i.test(m)) return 'Senha incorreta.';
+    if (/TwoFactorCodeMismatch|InvalidLoginAuthCode|InvalidCode/i.test(m)) return 'Código incorreto. Tente novamente.';
+    if (/RateLimit|Throttle|TooManyRequests|TryAnotherMethod/i.test(m)) return 'Muitas tentativas na Steam. Aguarde alguns minutos.';
+    if (/InvalidState|InvalidParam|Expired|NoConnection/i.test(m)) return 'Sessão expirada. Tente novamente.';
+    if (/timeout/i.test(m)) return 'Tempo esgotado. Tente novamente.';
+    return 'Não foi possível conectar à Steam. Tente novamente.';
+}
+
+function steamAuthPublicState(attempt) {
+    return {
+        authId: attempt.authId,
+        state: attempt.state, // starting | qr | confirm | code | ok | timeout | error | cancelled
+        mode: attempt.mode,
+        username: attempt.username || null,
+        qrDataUrl: attempt.qrDataUrl || null,
+        actions: attempt.actions || [],
+        message: attempt.message || null,
+        steamId: attempt.steamId || null,
+        personaName: attempt.personaName || null
+    };
+}
+
+function cancelSteamAuth(authId) {
+    const attempt = steamAuthAttempts.get(authId);
+    if (!attempt) return false;
+    try { if (attempt.session) attempt.session.cancelLoginAttempt(); } catch (e) {}
+    if (attempt.state !== 'ok') attempt.state = 'cancelled';
+    attempt.session = null;
+    return true;
+}
+
+async function finishSteamAuthSuccess(attempt) {
+    if (attempt.state === 'ok') return;
+    const sessionClient = attempt.session;
+    let token = null;
+    try { token = sessionClient.refreshToken; } catch (e) { token = null; }
+    if (!token) {
+        attempt.state = 'error';
+        attempt.message = 'Não foi possível obter o token da Steam. Tente novamente.';
+        return;
+    }
+    const accountName = attempt.username || (sessionClient.accountName ? String(sessionClient.accountName) : '');
+    if (!isStr(accountName, 1, 64)) {
+        attempt.state = 'error';
+        attempt.message = 'Não foi possível identificar a conta Steam.';
+        return;
+    }
+    attempt.username = accountName;
+    const steamId = (sessionClient.steamID && typeof sessionClient.steamID.getSteamID64 === 'function')
+        ? sessionClient.steamID.getSteamID64()
+        : null;
+    const encToken = encrypt(token);
+    if (!encToken) {
+        attempt.state = 'error';
+        attempt.message = 'Erro interno ao salvar o token. Tente novamente.';
+        return;
+    }
+
+    const existing = await accountsCollection.findOne({ username: accountName });
+    if (existing && existing.ownerUserID && existing.ownerUserID !== attempt.userId) {
+        attempt.state = 'error';
+        attempt.message = 'Esta conta já está vinculada a outro usuário.';
+        return;
+    }
+    if (!existing) {
+        const user = await ensureUserPlanStatus(attempt.userId);
+        if (!user) { attempt.state = 'error'; attempt.message = 'Sessão inválida.'; return; }
+        const count = await accountsCollection.countDocuments({ ownerUserID: attempt.userId });
+        const limits = getUserLimits(user);
+        if (count >= limits.accounts) {
+            attempt.state = 'error';
+            attempt.message = 'Limite de contas do seu plano atingido.';
+            return;
+        }
+    }
+    if (existing) {
+        // O token substitui a senha: remove credenciais antigas do banco.
+        await accountsCollection.updateOne(
+            { username: accountName },
+            { $set: { refreshToken: encToken, steamId, updatedAt: new Date() }, $unset: { password: "", sentryFileHash: "" } }
+        );
+    } else {
+        await accountsCollection.insertOne({
+            username: accountName,
+            refreshToken: encToken,
+            steamId,
+            games: [730],
+            settings: {},
+            ownerUserID: attempt.userId
+        });
+    }
+
+    if (!liveAccounts[accountName]) {
+        liveAccounts[accountName] = { username: accountName, games: [730], settings: {}, status: 'Parado', ownerUserID: attempt.userId };
+    }
+    liveAccounts[accountName].encryptedRefreshToken = encToken;
+    liveAccounts[accountName].encryptedPassword = null;
+    liveAccounts[accountName].sentryFileHash = null;
+    liveAccounts[accountName].steamId = steamId;
+
+    attempt.state = 'ok';
+    attempt.steamId = steamId;
+    attempt.message = 'Conta conectada com sucesso.';
+    attempt.session = null;
+    try { sessionClient.cancelLoginAttempt(); } catch (e) {}
+    sendDiscordNotification("🔗 Conta Conectada", `Login via ${attempt.mode === 'qr' ? 'QR Code' : 'senha + 2FA'}.`, 3447003, accountName, "log");
+}
+
+async function beginSteamAuth({ userId, username, mode, password }) {
+    const authId = crypto.randomBytes(16).toString('hex');
+    const attempt = {
+        authId, userId, username: username || null, mode, state: 'starting',
+        actions: [], message: null, qrDataUrl: null, qrUrl: null,
+        createdAt: Date.now(), session: null
+    };
+    steamAuthAttempts.set(authId, attempt);
+
+    const sessionClient = new LoginSession(EAuthTokenPlatformType.SteamClient);
+    attempt.session = sessionClient;
+
+    sessionClient.on('authenticated', () => {
+        finishSteamAuthSuccess(attempt).catch((e) => {
+            console.error('[STEAM AUTH] Falha ao finalizar:', e.message);
+            attempt.state = 'error';
+            attempt.message = 'Erro ao finalizar o login. Tente novamente.';
+        });
+    });
+    sessionClient.on('timeout', () => {
+        if (attempt.state === 'ok') return;
+        attempt.state = 'timeout';
+        attempt.message = 'Tempo esgotado. Tente novamente.';
+        attempt.session = null;
+    });
+    sessionClient.on('error', (err) => {
+        if (attempt.state === 'ok') return;
+        console.error(`[STEAM AUTH] ${attempt.username}:`, err && err.message);
+        attempt.state = 'error';
+        attempt.message = friendlySteamAuthError(err && err.message);
+    });
+
+    if (mode === 'qr') {
+        const started = await sessionClient.startWithQR();
+        if (!started || !started.qrChallengeUrl) throw new Error('QR indisponível');
+        attempt.qrUrl = started.qrChallengeUrl;
+        attempt.qrDataUrl = await QRCode.toDataURL(started.qrChallengeUrl, {
+            margin: 1, width: 320, color: { dark: '#0a0a14', light: '#ffffff' }
+        });
+        attempt.state = 'qr';
+        attempt.message = 'Escaneie com o aplicativo da Steam e aprove.';
+    } else {
+        const started = await sessionClient.startWithCredentials({ accountName: username, password });
+        attempt.actions = (started.validActions || []).map(a => ({ type: Number(a.type), detail: a.detail || null }));
+        attempt.state = started.actionRequired ? classifySteamGuardActions(started.validActions) : 'confirm';
+        attempt.message = attempt.state === 'code'
+            ? 'Digite o código do Steam Guard.'
+            : 'Aprove o login no aplicativo da Steam.';
+    }
+    return attempt;
+}
+
+// Limpeza de tentativas antigas (não mantém sessões abertas para sempre).
+const steamAuthJanitor = setInterval(() => {
+    const cutoff = Date.now() - 10 * 60 * 1000;
+    for (const [key, attempt] of steamAuthAttempts.entries()) {
+        if (attempt.createdAt < cutoff) {
+            if (attempt.session) { try { attempt.session.cancelLoginAttempt(); } catch (e) {} }
+            steamAuthAttempts.delete(key);
+        }
+    }
+}, 60 * 1000);
+if (steamAuthJanitor.unref) steamAuthJanitor.unref();
 
 // --- FUNÇÕES CORE DB ---
 async function connectToDB() { 
@@ -853,7 +1061,7 @@ async function loadAccountsIntoMemory() {
                 accountsCollection.updateOne({ username: acc.username }, { $set: { settings } }).catch(() => {});
             }
         }
-        liveAccounts[acc.username] = { ...acc, encryptedPassword: acc.password, settings, status: 'Parado', sessionStartTime: null, manual_logout: false, ownedGames: acc.ownedGames || [], machineId: acc.machineId };
+        liveAccounts[acc.username] = { ...acc, encryptedPassword: acc.password, encryptedRefreshToken: acc.refreshToken || null, settings, status: 'Parado', sessionStartTime: null, manual_logout: false, ownedGames: acc.ownedGames || [], machineId: acc.machineId };
     });
     console.log(`[SYSTEM] ${savedAccounts.length} contas carregadas.`);
 
@@ -862,8 +1070,9 @@ async function loadAccountsIntoMemory() {
         const delay = i * 15000; 
         setTimeout(() => {
             if (liveAccounts[acc.username]) {
-                const pass = decrypt(acc.password);
-                if (pass) startWorkerForAccount({ ...liveAccounts[acc.username], password: pass });
+                const token = acc.refreshToken ? decrypt(acc.refreshToken) : null;
+                const pass = token ? null : decrypt(acc.password);
+                if (token || pass) startWorkerForAccount({ ...liveAccounts[acc.username], refreshToken: token, password: pass });
             }
         }, delay);
     }
@@ -1627,11 +1836,11 @@ const purchase = { userId, username, planId, price: parseFloat(price.toFixed(2))
         res.status(400).json({ message: "Método de pagamento não disponível para sua região." });
     }
 }));apiRouter.get('/user-info', ah(async (req, res) => { const user = await ensureUserPlanStatus(req.session.userId); if (!user) return res.status(404).json({ message: "Erro." }); let fh = user.plan === 'free' ? Math.ceil((user.freeHoursRemaining + (user.bonusHoursRemaining || 0)) / 60000) : 0; const limits = getUserLimits(user); res.json({ username: user.username, plan: user.plan, freeHoursRemaining: fh, planExpiresAt: user.planExpiresAt, gameLimit: limits.games, accountLimit: limits.accounts, currentIP: getIpAndCountry(req).ip }); }));
-apiRouter.get('/status', (req, res) => { const accs = {}; for(const u in liveAccounts) { if(liveAccounts[u].ownerUserID === req.session.userId) { const a = liveAccounts[u]; accs[u] = { username: a.username, status: a.status, games: a.games, settings: publicSettings(a.settings), uptime: a.sessionStartTime ? Date.now() - a.sessionStartTime : 0 }; } } res.json({ accounts: accs }); });
+apiRouter.get('/status', (req, res) => { const accs = {}; for(const u in liveAccounts) { if(liveAccounts[u].ownerUserID === req.session.userId) { const a = liveAccounts[u]; accs[u] = { username: a.username, status: a.status, games: a.games, settings: publicSettings(a.settings), uptime: a.sessionStartTime ? Date.now() - a.sessionStartTime : 0, hasToken: !!a.encryptedRefreshToken, steamId: a.steamId || null }; } } res.json({ accounts: accs }); });
 apiRouter.post('/add-account', addAccountLimiter, ah(async (req, res) => { const { username, password } = req.body || {}; if (!isUsername(username)) return res.status(400).json({ message: "Usuário deve ter 3-32 caracteres (letras, números, . _ -)." }); if (!isStr(password, 1, 128)) return res.status(400).json({ message: "Usuário ou senha inválidos." }); const uname = username.trim(); const uid = req.session.userId; const user = await ensureUserPlanStatus(uid); if (!user) return res.status(401).json({ message: "Sessão inválida." }); if (user.isBanned) return res.status(403).json({ message: "Conta banida." }); const count = await accountsCollection.countDocuments({ ownerUserID: uid }); const limits = getUserLimits(user); if (count >= limits.accounts) return res.status(403).json({ message: `Limite atingido.` }); if (await accountsCollection.findOne({ username: uname })) return res.status(400).json({ message: "Já existe." }); const ep = encrypt(password); if (!ep) return res.status(500).json({ message: "Erro interno. Tente novamente." }); await accountsCollection.insertOne({ username: uname, password: ep, games: [730], settings: {}, ownerUserID: uid }); liveAccounts[uname] = { username: uname, encryptedPassword: ep, games: [730], settings: {}, status: 'Parado', ownerUserID: uid }; res.json({ message: "OK" }); }));
-apiRouter.post('/start/:username', ah(async (req, res) => { const u = req.params.username; if (!isStr(u, 1, 64)) return res.status(404).json({ message: "Erro." }); const acc = liveAccounts[u]; if (!acc || acc.ownerUserID !== req.session.userId) return res.status(404).json({ message: "Erro." }); const user = await ensureUserPlanStatus(req.session.userId); if (!user) return res.status(401).json({ message: "Sessão inválida." }); if (user.plan === 'free' && user.freeHoursRemaining <= 0 && (user.bonusHoursRemaining || 0) <= 0) return res.status(403).json({ message: "Sem tempo." }); const limits = getUserLimits(user); if (acc.games.length > limits.games) return res.status(403).json({ message: "Limite jogos." }); let activeCount = 0; for (const k in liveAccounts) { const s = liveAccounts[k].status; if (liveAccounts[k].ownerUserID === req.session.userId && (s === 'Rodando' || s.startsWith('Iniciando') || s.startsWith('Pendente'))) activeCount++; } if (activeCount >= limits.accounts) return res.status(403).json({ message: "Limite contas online." }); try { const pass = decrypt(acc.encryptedPassword); if (pass) { startWorkerForAccount({ ...acc, password: pass }); res.json({ message: "OK" }); } else res.status(500).json({ message: "Erro senha." }); } catch (e) { res.status(500).json({ message: "Erro interno." }); } }));
+apiRouter.post('/start/:username', ah(async (req, res) => { const u = req.params.username; if (!isStr(u, 1, 64)) return res.status(404).json({ message: "Erro." }); const acc = liveAccounts[u]; if (!acc || acc.ownerUserID !== req.session.userId) return res.status(404).json({ message: "Erro." }); const user = await ensureUserPlanStatus(req.session.userId); if (!user) return res.status(401).json({ message: "Sessão inválida." }); if (user.plan === 'free' && user.freeHoursRemaining <= 0 && (user.bonusHoursRemaining || 0) <= 0) return res.status(403).json({ message: "Sem tempo." }); const limits = getUserLimits(user); if (acc.games.length > limits.games) return res.status(403).json({ message: "Limite jogos." }); let activeCount = 0; for (const k in liveAccounts) { const s = liveAccounts[k].status; if (liveAccounts[k].ownerUserID === req.session.userId && (s === 'Rodando' || s.startsWith('Iniciando') || s.startsWith('Pendente'))) activeCount++; } if (activeCount >= limits.accounts) return res.status(403).json({ message: "Limite contas online." }); try { const token = acc.encryptedRefreshToken ? decrypt(acc.encryptedRefreshToken) : null; const pass = token ? null : decrypt(acc.encryptedPassword); if (token || pass) { startWorkerForAccount({ ...acc, refreshToken: token, password: pass }); res.json({ message: "OK" }); } else res.status(500).json({ message: "Conta sem credencial válida. Reconecte a conta." }); } catch (e) { res.status(500).json({ message: "Erro interno." }); } }));
 apiRouter.post('/stop/:username', (req, res) => { const u = req.params.username; if (!isStr(u, 1, 64)) return res.status(404).json({ message: "Erro." }); const acc = liveAccounts[u]; if (acc && acc.ownerUserID === req.session.userId) { acc.manual_logout = true; cleanupAccount(acc); acc.status = "Parado"; res.json({ message: "OK" }); } else res.status(404).json({ message: "Erro." }); });
-apiRouter.delete('/remove-account/:username', ah(async (req, res) => { const u = req.params.username; if (!isStr(u, 1, 64)) return res.status(404).json({ message: "Erro." }); if (liveAccounts[u] && liveAccounts[u].ownerUserID === req.session.userId) { liveAccounts[u].manual_logout = true; cleanupAccount(liveAccounts[u]); delete liveAccounts[u]; } await accountsCollection.deleteOne({ username: u, ownerUserID: req.session.userId }); res.json({ message: "OK" }); }));
+apiRouter.delete('/remove-account/:username', ah(async (req, res) => { const u = req.params.username; if (!isStr(u, 1, 64)) return res.status(404).json({ message: "Erro." }); for (const [authId, pending] of steamAuthAttempts.entries()) { if (pending.userId === req.session.userId && pending.username === u) { cancelSteamAuth(authId); steamAuthAttempts.delete(authId); } } if (liveAccounts[u] && liveAccounts[u].ownerUserID === req.session.userId) { liveAccounts[u].manual_logout = true; cleanupAccount(liveAccounts[u]); delete liveAccounts[u]; } await accountsCollection.deleteOne({ username: u, ownerUserID: req.session.userId }); res.json({ message: "OK" }); }));
 
 const SETTINGS_SCHEMA = { appearOffline: 'bool', autoAcceptFriends: 'bool', autoRelogin: 'bool', customInGameTitle: 'str', customAwayMessage: 'str', sharedSecret: 'str', cardFarmer: 'bool' };
 apiRouter.post('/save-settings/:username', ah(async (req, res) => {
@@ -1677,7 +1886,84 @@ apiRouter.post('/set-games/:username', ah(async (req, res) => {
     if (unique.length > limits.games) return res.status(403).json({ message: "Limite excedido." });
     if (liveAccounts[u] && liveAccounts[u].ownerUserID === uid) { await accountsCollection.updateOne({ username: u, ownerUserID: uid }, { $set: { games: unique } }); liveAccounts[u].games = unique; farmGames(liveAccounts[u]); res.json({ message: "OK" }); } else res.status(404).json({ message: "Erro." });
 }));
-apiRouter.post('/submit-guard/:username', (req, res) => { const u = req.params.username; const code = req.body && req.body.code; if (!isStr(u, 1, 64) || !isStr(code, 1, 32)) return res.status(400).json({ message: "Dados inválidos." }); const acc = liveAccounts[u]; if (acc && acc.ownerUserID === req.session.userId) { if (acc.steamGuardCallback) { acc.steamGuardCallback(code); acc.steamGuardCallback = null; } res.json({ message: "OK" }); } else res.status(404).json({ message: "Erro." }); });
+apiRouter.post('/submit-guard/:username', (req, res) => { const u = req.params.username; const code = req.body && req.body.code; if (!isStr(u, 1, 64) || !isStr(code, 1, 32)) return res.status(400).json({ message: "Dados inválidos." }); const acc = liveAccounts[u]; if (acc && acc.ownerUserID === req.session.userId) { if (acc.steamGuardCallback) { acc.steamGuardCallback(String(code).trim()); acc.steamGuardCallback = null; } res.json({ message: "OK" }); } else res.status(404).json({ message: "Erro." }); });
+
+// --- Conexão Steam (QR / senha + 2FA) ---
+// O QR não revela o nome da conta antes do login, então a tentativa é identificada
+// por um authId aleatório devolvido ao cliente.
+apiRouter.post('/steam-auth/start', steamAuthLimiter, ah(async (req, res) => {
+    const { username, password, mode } = req.body || {};
+    const authMode = mode === 'qr' ? 'qr' : 'credentials';
+    const uid = req.session.userId;
+    const user = await ensureUserPlanStatus(uid);
+    if (!user) return res.status(401).json({ message: "Sessão inválida." });
+    if (user.isBanned) return res.status(403).json({ message: "Conta banida." });
+
+    let uname = null;
+    if (authMode === 'credentials') {
+        if (!isUsername(username)) return res.status(400).json({ message: "Usuário Steam inválido." });
+        if (!isStr(password, 1, 128)) return res.status(400).json({ message: "Informe a senha." });
+        uname = username.trim();
+        const existing = await accountsCollection.findOne({ username: uname });
+        if (existing && existing.ownerUserID && existing.ownerUserID !== uid) return res.status(409).json({ message: "Esta conta Steam já está vinculada a outro usuário." });
+        if (!existing) {
+            const count = await accountsCollection.countDocuments({ ownerUserID: uid });
+            const limits = getUserLimits(user);
+            if (count >= limits.accounts) return res.status(403).json({ message: "Limite de contas do seu plano atingido." });
+        }
+    } else {
+        // Limite também barra o QR antes de abrir a sessão com a Steam.
+        const count = await accountsCollection.countDocuments({ ownerUserID: uid });
+        const limits = getUserLimits(user);
+        if (count >= limits.accounts) return res.status(403).json({ message: "Limite de contas do seu plano atingido." });
+    }
+
+    try {
+        const attempt = await beginSteamAuth({ userId: uid, username: uname, mode: authMode, password });
+        return res.json(steamAuthPublicState(attempt));
+    } catch (e) {
+        console.error(`[STEAM AUTH] Falha ao iniciar (${uname || authMode}):`, e.message);
+        const msg = friendlySteamAuthError(e.message);
+        return res.status(400).json({ authId: null, state: 'error', mode: authMode, message: msg });
+    }
+}));
+
+apiRouter.get('/steam-auth/status/:authId', (req, res) => {
+    const authId = req.params.authId;
+    if (!isStr(authId, 16, 64)) return res.status(404).json({ message: "Erro." });
+    const attempt = steamAuthAttempts.get(authId);
+    if (!attempt || attempt.userId !== req.session.userId) return res.status(404).json({ message: "Nenhuma tentativa em andamento." });
+    res.json(steamAuthPublicState(attempt));
+});
+
+apiRouter.post('/steam-auth/code/:authId', ah(async (req, res) => {
+    const authId = req.params.authId;
+    const code = req.body && req.body.code;
+    if (!isStr(authId, 16, 64) || !isStr(code, 1, 32)) return res.status(400).json({ message: "Código inválido." });
+    const attempt = steamAuthAttempts.get(authId);
+    if (!attempt || attempt.userId !== req.session.userId || !attempt.session) return res.status(409).json({ message: "Sessão de login expirada. Tente novamente." });
+    attempt.state = 'confirm';
+    attempt.message = 'Verificando código...';
+    try {
+        await attempt.session.submitSteamGuardCode(String(code).trim());
+        res.json({ message: "OK" });
+    } catch (e) {
+        console.error(`[STEAM AUTH] Código rejeitado (${attempt.username || authId}):`, e.message);
+        attempt.state = 'code';
+        attempt.message = friendlySteamAuthError(e.message);
+        res.status(400).json({ message: attempt.message });
+    }
+}));
+
+apiRouter.post('/steam-auth/cancel/:authId', (req, res) => {
+    const authId = req.params.authId;
+    if (!isStr(authId, 16, 64)) return res.status(404).json({ message: "Erro." });
+    const attempt = steamAuthAttempts.get(authId);
+    if (!attempt || attempt.userId !== req.session.userId) return res.status(404).json({ message: "Nenhuma tentativa em andamento." });
+    cancelSteamAuth(authId);
+    steamAuthAttempts.delete(authId);
+    res.json({ message: "OK" });
+});
 apiRouter.get('/search-game', ah(async (req, res) => { const q = String(req.query.q || '').toLowerCase(); if (!isStr(q, 2, 100)) return res.json([]); const l = await getSteamAppList(); res.json(l.filter(a => String(a.name || '').toLowerCase().includes(q)).slice(0, 50)); }));
 apiRouter.post('/activate-license', ah(async (req, res) => {
     const { licenseKey } = req.body || {};

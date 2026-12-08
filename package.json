@@ -21,6 +21,8 @@
     "helmet": "^7.1.0",
     "mercadopago": "^2.0.8",
     "mongodb": "^6.7.0",
+    "qrcode": "^1.5.4",
+    "steam-session": "^1.9.4",
     "steam-totp": "^2.1.2",
     "steam-user": "^5.0.0"
   },

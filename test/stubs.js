@@ -187,6 +187,24 @@ const MODULE_STUBS = {
     'mercadopago': { MercadoPagoConfig: function () {}, Preference: class { async create() { return { id: 'pref_1', init_point: 'https://mp.test/init' }; } } },
     'steam-user': function () {}, // fake ctor; será spin-up somente se testes de worker existirem
     'steam-totp': { generateAuthCode: () => '12345' },
+    'steam-session': {
+        EAuthTokenPlatformType: { SteamClient: 1, WebBrowser: 2, MobileApp: 3 },
+        LoginSession: class FakeLoginSession {
+            constructor() {
+                this.refreshToken = 'refresh-token-test';
+                this.accountName = 'testaccount';
+                this.steamID = { getSteamID64: () => '76561198000000000' };
+                this.handlers = {};
+            }
+            on(event, cb) { (this.handlers[event] = this.handlers[event] || []).push(cb); return this; }
+            emit(event, arg) { (this.handlers[event] || []).forEach(cb => cb(arg)); }
+            async startWithQR() { return { qrChallengeUrl: 'https://s.team/q/1/123456789' }; }
+            async startWithCredentials() { return { actionRequired: false, validActions: [] }; }
+            async submitSteamGuardCode() { return; }
+            cancelLoginAttempt() {}
+        }
+    },
+    'qrcode': { toDataURL: async () => 'data:image/png;base64,iVBORw0KGgo=' },
     'geoip-lite': { lookup: () => ({ country: 'BR' }) },
     'connect-mongo': { create: function () { return function (req, res, next) { next(); }; } },
     'express-session': function () { return function (req, res, next) { req.session = req.session || {}; next(); }; },
