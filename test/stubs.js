@@ -4,6 +4,7 @@
 // Hook em Module._load: módulos reais abaixo são substituídos por fakes.
 // ---------------------------------------------------------------------------
 const Module = require('module');
+const { EventEmitter } = require('events');
 
 // In-memory "MongoDB" minimal que espelha a API usada pelo index.js.
 class FakeCollection {
@@ -182,10 +183,27 @@ const FakeObjectId = function (v) { this.toString = () => String(v); return Stri
 FakeObjectId.isValid = (v) => /^[0-9a-f]{24}$/i.test(String(v));
 FakeObjectId.createFromHexString = (v) => v;
 
+class FakeSteamUser extends EventEmitter {
+    constructor(options = {}) {
+        super();
+        this.options = options;
+        this.steamID = null;
+        this.logOnCalls = [];
+        FakeSteamUser.instances.push(this);
+    }
+    logOn(options) { this.logOnCalls.push(options); }
+    logOff() { this.steamID = null; }
+    setPersona() {}
+    gamesPlayed() {}
+    getUserOwnedApps(steamID, filter, cb) { cb(null, { apps: [] }); }
+}
+FakeSteamUser.instances = [];
+FakeSteamUser.EPersonaState = { Invisible: 0, Online: 1 };
+
 const MODULE_STUBS = {
     'mongodb': { MongoClient: FakeMongoClientClass, ObjectId: FakeObjectId },
     'mercadopago': { MercadoPagoConfig: function () {}, Preference: class { async create() { return { id: 'pref_1', init_point: 'https://mp.test/init' }; } } },
-    'steam-user': function () {}, // fake ctor; será spin-up somente se testes de worker existirem
+    'steam-user': FakeSteamUser,
     'steam-totp': { generateAuthCode: () => '12345' },
     'steam-session': {
         EAuthTokenPlatformType: { SteamClient: 1, WebBrowser: 2, MobileApp: 3 },

@@ -566,6 +566,44 @@ function farmGames(acc) {
     } catch (e) { console.error(`[${acc.username}] Erro farmGames:`, e.message); }
 }
 
+// Resolve a credencial usada pelo worker. O refresh token tem prioridade; a
+// senha existe apenas como fallback legado. Centralizar isto evita que algum
+// caminho de recuperação tente relogar uma conta QR procurando uma senha que
+// não existe.
+function resolveAccountCredentials(acc) {
+    const refreshToken = acc.refreshToken || (acc.encryptedRefreshToken ? decrypt(acc.encryptedRefreshToken) : null);
+    const password = refreshToken ? null : decrypt(acc.encryptedPassword);
+    return { refreshToken: refreshToken || null, password: password || null };
+}
+
+// Estado desejado persistido: é o equivalente, no nosso backend, à fila de
+// start/restart usada por painéis que retomam o farm depois de um reboot.
+// "autoRelogin" continua como compatibilidade para documentos antigos.
+function shouldAutoStartAccount(acc) {
+    if (acc.desiredState === 'running') return true;
+    if (acc.desiredState === 'stopped') return false;
+    return !!(acc.settings && acc.settings.autoRelogin);
+}
+
+function persistAccountDesiredState(acc, desiredState) {
+    acc.desiredState = desiredState;
+    if (!accountsCollection) return;
+    const filter = acc.ownerUserID ? { username: acc.username, ownerUserID: acc.ownerUserID } : { username: acc.username };
+    const set = { desiredState };
+    if (desiredState === 'running') set.lastRunningAt = new Date();
+    accountsCollection.updateOne(filter, { $set: set }).catch((e) => {
+        console.error(`[${acc.username}] Erro ao persistir desiredState:`, e.message);
+    });
+}
+
+function stopWorkerForAccount(acc, status = 'Parado') {
+    if (!acc) return;
+    acc.manual_logout = true;
+    persistAccountDesiredState(acc, 'stopped');
+    cleanupAccount(acc);
+    acc.status = status;
+}
+
 function handleLoginError(acc, erroMsg, password) {
     acc.isLoggingIn = false;
     if (erroMsg.includes('InvalidPassword') || erroMsg.includes('AccessDenied') || erroMsg.includes('Expired')) {
@@ -575,6 +613,7 @@ function handleLoginError(acc, erroMsg, password) {
             acc.refreshToken = null;
             acc.encryptedRefreshToken = null;
             if (accountsCollection) accountsCollection.updateOne({ username: acc.username }, { $unset: { refreshToken: "" } }).catch(() => {});
+            persistAccountDesiredState(acc, 'stopped');
             acc.status = "Reconectar conta";
             return;
         }
@@ -601,8 +640,8 @@ function performLogin(acc, password) {
     acc.isLoggingIn = true;
     // Preferência: token de sessão (steam-session). Não exige senha nem 2FA a cada reconexão.
     const logonOptions = acc.refreshToken
-        ? { refreshToken: acc.refreshToken, autoRelogin: false }
-        : { accountName: acc.username, password: password, autoRelogin: false };
+        ? { refreshToken: acc.refreshToken }
+        : { accountName: acc.username, password: password };
     if (!acc.refreshToken && acc.sentryFileHash) logonOptions.shaSentryfile = Buffer.from(acc.sentryFileHash, 'base64');
     
     console.log(`[${acc.username}] Conectando...`);
@@ -619,6 +658,7 @@ function setupSteamListeners(acc, password) {
         acc.retryCount = 0;
         acc.status = "Rodando";
         acc.sessionStartTime = Date.now();
+        persistAccountDesiredState(acc, 'running');
         
         sendDiscordNotification("✅ Conta Online", "Farmando.", 5763719, acc.username, "log");
         
@@ -689,7 +729,7 @@ function setupSteamListeners(acc, password) {
         console.log(`[${acc.username}] Caiu: ${msg} (${eresult})`);
         if (eresult === 5) return handleLoginError(acc, "InvalidPassword", password);
         
-        if (!acc.manual_logout && acc.settings.autoRelogin) {
+        if (!acc.manual_logout && shouldAutoStartAccount(acc)) {
             ensureUserPlanStatus(acc.ownerUserID).then(user => {
                 const isFreeExpired = user && user.plan === 'free' && user.freeHoursRemaining <= 0 && (user.bonusHoursRemaining || 0) <= 0;
                 if (!user || user.isBanned || isFreeExpired) {
@@ -714,6 +754,22 @@ function setupSteamListeners(acc, password) {
         }
     });
 
+    // steam-user emite um refresh token tanto no login por senha quanto quando
+    // renova um token próximo do vencimento. Persistir esse evento é o que
+    // elimina a necessidade de senha/Guard nos próximos restarts.
+    acc.client.on('refreshToken', (refreshToken) => {
+        if (!refreshToken) return;
+        const encrypted = encrypt(refreshToken);
+        if (!encrypted) return;
+        acc.refreshToken = refreshToken;
+        acc.encryptedRefreshToken = encrypted;
+        acc.encryptedPassword = null;
+        accountsCollection.updateOne(
+            { username: acc.username },
+            { $set: { refreshToken: encrypted }, $unset: { password: "", sentryFileHash: "" } }
+        ).catch((e) => console.error(`[${acc.username}] Erro ao salvar refreshToken:`, e.message));
+    });
+
     acc.client.on('sentry', (sentryHash) => {
         acc.sentryFileHash = sentryHash.toString('base64');
         accountsCollection.updateOne({ username: acc.username }, { $set: { sentryFileHash: acc.sentryFileHash } }).catch(() => {});
@@ -727,8 +783,19 @@ function setupSteamListeners(acc, password) {
 async function startWorkerForAccount(accountData) {
     const username = accountData.username;
     const acc = liveAccounts[username];
-    
+    if (!acc) return false;
+
+    // Resolve ANTES do cleanup, pois ele limpa estado da sessão anterior.
+    const source = { ...acc, ...accountData };
+    const { refreshToken, password } = resolveAccountCredentials(source);
+    if (!refreshToken && !password) {
+        persistAccountDesiredState(acc, 'stopped');
+        acc.status = 'Reconectar conta';
+        return false;
+    }
+
     cleanupAccount(acc);
+    persistAccountDesiredState(acc, 'running');
 
     if (!accountData.machineId) {
         accountData.machineId = crypto.randomBytes(10).toString('hex');
@@ -740,14 +807,17 @@ async function startWorkerForAccount(accountData) {
     acc.status = "Iniciando...";
     acc.manual_logout = false;
     acc.retryCount = 0;
-    acc.refreshToken = accountData.refreshToken || null;
-    acc.encryptedRefreshToken = accountData.encryptedRefreshToken || null;
-    acc.client = new SteamUser({ enablePicsCache: false });
+    acc.refreshToken = refreshToken;
+    acc.encryptedRefreshToken = accountData.encryptedRefreshToken || acc.encryptedRefreshToken || null;
+    // A reconexão é coordenada pelo nosso handler/watchdog (uma única fila por
+    // conta). autoRelogin é opção do construtor, não de logOn().
+    acc.client = new SteamUser({ enablePicsCache: false, autoRelogin: false, renewRefreshTokens: true });
 
     await sanitizeGatedSettingsForOwner(acc);
 
-    setupSteamListeners(acc, accountData.password);
-    performLogin(acc, accountData.password);
+    setupSteamListeners(acc, password);
+    performLogin(acc, password);
+    return true;
 }
 
 
@@ -1107,18 +1177,23 @@ async function loadAccountsIntoMemory() {
                 accountsCollection.updateOne({ username: acc.username }, { $set: { settings } }).catch(() => {});
             }
         }
-        liveAccounts[acc.username] = { ...acc, encryptedPassword: acc.password, encryptedRefreshToken: acc.refreshToken || null, settings, status: 'Parado', sessionStartTime: null, manual_logout: false, ownedGames: acc.ownedGames || [], machineId: acc.machineId };
+        liveAccounts[acc.username] = { ...acc, refreshToken: null, encryptedPassword: acc.password, encryptedRefreshToken: acc.refreshToken || null, desiredState: acc.desiredState || (settings.autoRelogin ? 'running' : 'stopped'), settings, status: 'Parado', sessionStartTime: null, manual_logout: false, ownedGames: acc.ownedGames || [], machineId: acc.machineId };
     });
     console.log(`[SYSTEM] ${savedAccounts.length} contas carregadas.`);
 
-    const autoStartAccounts = savedAccounts.filter(acc => acc.settings && acc.settings.autoRelogin);
+    // Retoma quem estava marcado como "running" no banco quando o processo
+    // morreu. Documentos antigos sem desiredState continuam usando autoRelogin.
+    const autoStartAccounts = savedAccounts.filter(shouldAutoStartAccount);
     for (const [i, acc] of autoStartAccounts.entries()) {
-        const delay = i * 15000; 
+        const delay = i * 15000;
         setTimeout(() => {
-            if (liveAccounts[acc.username]) {
-                const token = acc.refreshToken ? decrypt(acc.refreshToken) : null;
-                const pass = token ? null : decrypt(acc.password);
-                if (token || pass) startWorkerForAccount({ ...liveAccounts[acc.username], refreshToken: token, password: pass });
+            const live = liveAccounts[acc.username];
+            if (live) {
+                startWorkerForAccount(live).catch((e) => {
+                    console.error(`[${acc.username}] Falha no autostart:`, e.message);
+                    live.status = 'Reconectar conta';
+                    persistAccountDesiredState(live, 'stopped');
+                });
             }
         }, delay);
     }
@@ -1888,8 +1963,8 @@ apiRouter.get('/status', (req, res) => { const accs = {}; for(const u in liveAcc
 apiRouter.post('/add-account', addAccountLimiter, ah(async (req, res) => {
     return res.status(410).json({ message: "Use o botão \"Adicionar Conta\" e conecte pelo modal (QR Code ou login com 2FA)." });
 }));
-apiRouter.post('/start/:username', ah(async (req, res) => { const u = req.params.username; if (!isStr(u, 1, 64)) return res.status(404).json({ message: "Erro." }); const acc = liveAccounts[u]; if (!acc || acc.ownerUserID !== req.session.userId) return res.status(404).json({ message: "Erro." }); const user = await ensureUserPlanStatus(req.session.userId); if (!user) return res.status(401).json({ message: "Sessão inválida." }); if (user.plan === 'free' && user.freeHoursRemaining <= 0 && (user.bonusHoursRemaining || 0) <= 0) return res.status(403).json({ message: "Sem tempo." }); const limits = getUserLimits(user); if (acc.games.length > limits.games) return res.status(403).json({ message: "Limite jogos." }); let activeCount = 0; for (const k in liveAccounts) { const s = liveAccounts[k].status; if (liveAccounts[k].ownerUserID === req.session.userId && (s === 'Rodando' || s.startsWith('Iniciando') || s.startsWith('Pendente'))) activeCount++; } if (activeCount >= limits.accounts) return res.status(403).json({ message: "Limite contas online." }); try { const token = acc.encryptedRefreshToken ? decrypt(acc.encryptedRefreshToken) : null; const pass = token ? null : decrypt(acc.encryptedPassword); if (token || pass) { startWorkerForAccount({ ...acc, refreshToken: token, password: pass }); res.json({ message: "OK" }); } else res.status(500).json({ message: "Conta sem credencial válida. Reconecte a conta." }); } catch (e) { res.status(500).json({ message: "Erro interno." }); } }));
-apiRouter.post('/stop/:username', (req, res) => { const u = req.params.username; if (!isStr(u, 1, 64)) return res.status(404).json({ message: "Erro." }); const acc = liveAccounts[u]; if (acc && acc.ownerUserID === req.session.userId) { acc.manual_logout = true; cleanupAccount(acc); acc.status = "Parado"; res.json({ message: "OK" }); } else res.status(404).json({ message: "Erro." }); });
+apiRouter.post('/start/:username', ah(async (req, res) => { const u = req.params.username; if (!isStr(u, 1, 64)) return res.status(404).json({ message: "Erro." }); const acc = liveAccounts[u]; if (!acc || acc.ownerUserID !== req.session.userId) return res.status(404).json({ message: "Erro." }); const user = await ensureUserPlanStatus(req.session.userId); if (!user) return res.status(401).json({ message: "Sessão inválida." }); if (user.plan === 'free' && user.freeHoursRemaining <= 0 && (user.bonusHoursRemaining || 0) <= 0) return res.status(403).json({ message: "Sem tempo." }); const limits = getUserLimits(user); if (acc.games.length > limits.games) return res.status(403).json({ message: "Limite jogos." }); let activeCount = 0; for (const k in liveAccounts) { const s = liveAccounts[k].status; if (liveAccounts[k].ownerUserID === req.session.userId && (s === 'Rodando' || s.startsWith('Iniciando') || s.startsWith('Pendente'))) activeCount++; } if (activeCount >= limits.accounts) return res.status(403).json({ message: "Limite contas online." }); try { const started = await startWorkerForAccount(acc); if (started) res.json({ message: "OK" }); else res.status(500).json({ message: "Conta sem credencial válida. Reconecte a conta." }); } catch (e) { res.status(500).json({ message: "Erro interno." }); } }));
+apiRouter.post('/stop/:username', (req, res) => { const u = req.params.username; if (!isStr(u, 1, 64)) return res.status(404).json({ message: "Erro." }); const acc = liveAccounts[u]; if (acc && acc.ownerUserID === req.session.userId) { stopWorkerForAccount(acc); res.json({ message: "OK" }); } else res.status(404).json({ message: "Erro." }); });
 apiRouter.delete('/remove-account/:username', ah(async (req, res) => { const u = req.params.username; if (!isStr(u, 1, 64)) return res.status(404).json({ message: "Erro." }); for (const [authId, pending] of steamAuthAttempts.entries()) { if (pending.userId === req.session.userId && pending.username === u) { cancelSteamAuth(authId); steamAuthAttempts.delete(authId); } } if (liveAccounts[u] && liveAccounts[u].ownerUserID === req.session.userId) { liveAccounts[u].manual_logout = true; cleanupAccount(liveAccounts[u]); delete liveAccounts[u]; } await accountsCollection.deleteOne({ username: u, ownerUserID: req.session.userId }); res.json({ message: "OK" }); }));
 
 const SETTINGS_SCHEMA = { appearOffline: 'bool', autoAcceptFriends: 'bool', autoRelogin: 'bool', customInGameTitle: 'str', customAwayMessage: 'str', sharedSecret: 'str', cardFarmer: 'bool' };
@@ -2098,9 +2173,9 @@ apiRouter.post('/bulk-start', ah(async (req, res) => {
     for (const uname of usernames) {
         if (active >= limits.accounts) break;
         const acc = liveAccounts[uname];
-        if (acc && acc.ownerUserID === uid && acc.games.length > 0 && acc.games.length <= limits.games && (acc.status === 'Parado' || acc.status.includes('Esgotado') || acc.status.includes('Expirado'))) {
-            const p = decrypt(acc.encryptedPassword);
-            if (p) { startWorkerForAccount({ ...acc, password: p }); c++; active++; }
+        if (acc && acc.ownerUserID === uid && acc.games.length > 0 && acc.games.length <= limits.games && (acc.status === 'Parado' || acc.status === 'Reconectar conta' || acc.status.includes('Esgotado') || acc.status.includes('Expirado'))) {
+            const started = await startWorkerForAccount(acc);
+            if (started) { c++; active++; }
         }
     }
     res.json({ message: `${c} iniciadas.` });
@@ -2108,7 +2183,7 @@ apiRouter.post('/bulk-start', ah(async (req, res) => {
 apiRouter.post('/bulk-stop', (req, res) => {
     const { usernames } = req.body || {};
     if (!isStrArray(usernames, 50)) return res.status(400).json({ message: "Lista inválida." });
-    usernames.forEach(u => { const acc = liveAccounts[u]; if (acc && acc.ownerUserID === req.session.userId) { acc.manual_logout = true; cleanupAccount(acc); acc.status = "Parado"; } });
+    usernames.forEach(u => { const acc = liveAccounts[u]; if (acc && acc.ownerUserID === req.session.userId) { stopWorkerForAccount(acc); } });
     res.json({ message: "Paradas." });
 });
 apiRouter.post('/bulk-remove', ah(async (req, res) => {
@@ -2355,7 +2430,7 @@ if (process.env.NODE_ENV !== 'test') setInterval(() => {
         
         if (!acc.lastHealthyTime) acc.lastHealthyTime = now;
 
-        if (acc.manual_logout || !acc.settings || !acc.settings.autoRelogin) {
+        if (acc.manual_logout || !acc.settings || !shouldAutoStartAccount(acc)) {
             acc.lastHealthyTime = now; 
             continue;
         }
@@ -2371,6 +2446,7 @@ if (process.env.NODE_ENV !== 'test') setInterval(() => {
             accStatus.includes('Expirado') || 
             accStatus.includes('Banido') || 
             accStatus.includes('Secret Inválido') ||
+            accStatus.includes('Reconectar conta') ||
             accStatus.includes('Bloqueio Temp'); 
 
         if (isHealthyOrWaiting) {
@@ -2390,10 +2466,18 @@ if (process.env.NODE_ENV !== 'test') setInterval(() => {
             acc.lastHealthyTime = now; 
             acc.retryCount = 0; 
             
-            const pass = decrypt(acc.encryptedPassword);
-            if (pass) {
-                startWorkerForAccount({ ...acc, password: pass });
-            }
+            // O worker resolve refresh token primeiro e senha só como fallback.
+            // Antes disto, contas QR ficavam presas aqui porque não têm senha.
+            startWorkerForAccount(acc).then((started) => {
+                if (!started) {
+                    acc.status = 'Reconectar conta';
+                    persistAccountDesiredState(acc, 'stopped');
+                }
+            }).catch((e) => {
+                console.error(`[WATCHDOG] Falha ao recuperar ${acc.username}:`, e.message);
+                acc.status = 'Reconectar conta';
+                persistAccountDesiredState(acc, 'stopped');
+            });
         }
     }
 }, 60000); 
@@ -2445,6 +2529,8 @@ if (process.env.NODE_ENV === 'test') {
         publicSettings, accountTotalFarmedMs, isEncryptedSecret,
         isAuthenticated, isAdminAuthenticated, apiErrorHandler,
         getClientIp, evaluateReferralRisk, runFraudScan, emitFraudEvent, recordBlockedReferral,
+        resolveAccountCredentials, shouldAutoStartAccount, persistAccountDesiredState,
+        startWorkerForAccount, stopWorkerForAccount,
         liveAccounts,
     };
     if (typeof module.exports.liveAccounts !== 'object') module.exports.liveAccounts = {};
