@@ -216,6 +216,7 @@
         planCtaSubscribe: ['Assinar Agora', 'Subscribe Now'],
         popularBadge: ['Mais Popular', 'Most Popular'],
         lifetimeBadge: ['Vitalício', 'Lifetime'],
+        planSeeAll: ['Ver todos os recursos', 'See all features'],
         customConfigure: ['Configure do seu jeito', 'Configure it your way'],
         customDays: ['Dias', 'Days'],
         customAccounts: ['Contas', 'Accounts'],

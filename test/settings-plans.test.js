@@ -146,3 +146,55 @@ test('benefícios dos planos são gerados dos dados reais, sem duplicar', () => 
     assert.ok(platinumLeveled.features.includes('Suporte prioritário'));
     delete mod.PLAN_LEVELS.platinum;
 });
+
+test('cartão de plano: chips + 4 destaques + resto em "ver todos"', () => {
+    const PlanCard = require('../public/plan-card.js');
+
+    const premium = mod.decoratePlanLadderFeatures({ id: 'premium', name: 'Premium', price: 27.9, days: 30, accounts: 6, games: 24, style: 'fire', features: ['Tudo do Premium'] });
+    const data = PlanCard.cardData(premium, 'pt-BR');
+    assert.deepEqual(data.chips, ['30 dias', '6 contas', '24 jogos']);
+    assert.equal(data.highlights.length, 4);
+    assert.ok(data.highlights.includes('Título personalizado no jogo'));
+    assert.ok(data.more.includes('Modo Steam: Normal, Big Picture, Celular ou Web'));
+    assert.ok(!data.more.includes('Título personalizado no jogo'));
+    assert.ok(!data.more.some(f => /^\d+ jogos simultâneos$/i.test(f)));
+    assert.ok(!data.more.some(f => /^\d+ contas Steam$/i.test(f)));
+
+    const html = mod.renderPlanCardSsr(premium, 'pt-BR');
+    assert.match(html, /class="plan-card premium-highlight"/);
+    assert.match(html, /<details class="plan-more">/);
+    assert.match(html, /R\$ 27,90/);
+    assert.match(html, /\/checkout\?plan=premium/);
+    assert.match(html, /Mais Popular/);
+
+    // Free fica curto de propósito: 3 chips, 3 destaques, nada escondido.
+    const free = mod.decoratePlanLadderFeatures({ id: 'free', name: 'Gratuito', price: 0, days: 0, accounts: 1, games: 1, features: [] });
+    const freeData = PlanCard.cardData(free, 'pt-BR');
+    assert.deepEqual(freeData.chips, ['50h/semana', '1 conta', '1 jogo por vez']);
+    assert.equal(freeData.highlights.length, 3);
+    assert.equal(freeData.more.length, 0);
+    assert.ok(!/plan-more/.test(mod.renderPlanCardSsr(free, 'pt-BR')));
+
+    // Plano sem nível definido: mostra o que o admin cadastrou, sem inventar gate.
+    const platinum = mod.decoratePlanLadderFeatures({ id: 'platinum', name: 'Platinum', price: 480, days: 30, accounts: 10, games: 32, features: ['Suporte prioritário'] });
+    const platinumData = PlanCard.cardData(platinum, 'pt-BR');
+    assert.equal(platinumData.level, null);
+    assert.deepEqual(platinumData.highlights, ['Suporte prioritário']);
+    assert.deepEqual(platinumData.more, []);
+});
+
+test('JSON-LD dos planos usa nome e preço reais do banco', () => {
+    const plans = [
+        mod.decoratePlanLadderFeatures({ id: 'free', name: 'Gratuito', price: 0, days: 0, accounts: 1, games: 1, features: [] }),
+        mod.decoratePlanLadderFeatures({ id: 'premium', name: 'Premium', price: 27.9, days: 30, accounts: 6, games: 24, features: [] }),
+        mod.decoratePlanLadderFeatures({ id: 'platinum', name: 'Platinum', price: 480, days: 30, accounts: 10, games: 32, features: [] }),
+    ];
+    const html = mod.buildPlansJsonLd(plans, 'pt-BR');
+    assert.match(html, /"@type":"ItemList"/);
+    const json = JSON.parse(html.replace(/^<script[^>]*>/, '').replace(/<\/script>$/, ''));
+    assert.equal(json.itemListElement.length, 3);
+    const offers = json.itemListElement.map((i) => i.item.offers);
+    assert.deepEqual(offers.map((o) => o.price), ['0.00', '27.90', '480.00']);
+    assert.ok(offers.every((o) => o.priceCurrency === 'BRL'));
+    assert.match(json.itemListElement[2].item.name, /Platinum/);
+});

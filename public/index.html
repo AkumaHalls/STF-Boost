@@ -32,8 +32,9 @@
     <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="/fonts.css?v=1">
     <link rel="stylesheet" href="/tailwind.css?v=1.0">
-    <link rel="stylesheet" href="/style.css?v=2.6">
-    <script src="/i18n.js?v=2"></script>
+    <link rel="stylesheet" href="/style.css?v=2.7">
+    <script src="/i18n.js?v=3"></script>
+    <script src="/plan-card.js?v=1"></script>
 
     <script type="application/ld+json">
     {
@@ -67,15 +68,7 @@
           "serviceType": "Steam hour boosting",
           "description": "Mantém a conta Steam online 24/7 na nuvem para acumular horas de jogo, sem precisar deixar o PC ligado.",
           "provider": { "@id": "https://stf-boost.onrender.com/#org" },
-          "areaServed": { "@type": "Country", "name": "Brasil" },
-          "offers": {
-            "@type": "AggregateOffer",
-            "priceCurrency": "BRL",
-            "lowPrice": "0",
-            "highPrice": "480.00",
-            "offerCount": "6",
-            "availability": "https://schema.org/InStock"
-          }
+          "areaServed": { "@type": "Country", "name": "Brasil" }
         },
         {
           "@type": "FAQPage",
@@ -92,6 +85,7 @@
       ]
     }
     </script>
+    <!--PLANS_JSONLD-->
     <style>
         body { font-family: 'Inter', sans-serif; }
         .tech-font { font-family: 'Share Tech Mono', monospace; }
@@ -373,82 +367,38 @@
             }
 
             const plansContainer = document.getElementById('plansContainer');
+            // O SSR já entrega os cartões prontos. Só montamos no cliente quando
+            // o HTML estático foi servido (banco indisponível), evitando CLS.
+            const ssrRendered = !!(plansContainer && plansContainer.querySelector('.plan-card'));
 
             fetch('/api/plans')
                 .then(res => res.json())
                 .then(plans => {
-                    plansContainer.innerHTML = '';
-                    
-                    plans.forEach(p => {
-                        if (p.id === 'custom') return; 
+                    const isEn = window.STF_I18N.getLocale() === 'en';
+                    const cardLabels = {
+                        free: t('priceFree'),
+                        month: t('planPeriodMonth'),
+                        once: t('planPeriodOnce'),
+                        ctaFree: t('planCtaFree'),
+                        ctaLifetime: t('planCtaLifetime'),
+                        ctaSubscribe: t('planCtaSubscribe'),
+                        popular: t('popularBadge'),
+                        lifetime: t('lifetimeBadge'),
+                        seeAll: t('planSeeAll')
+                    };
 
-                        let highlightClass = 'bg-gray-800 border border-gray-700';
-                        let badge = '';
-                        let titleColor = 'text-white';
-                        const safeId = escapeHtml(p.id);
-                        
-                        if (p.style === 'fire') {
-                            highlightClass = 'premium-highlight bg-gray-800 relative transform transition-transform';
-                            badge = `<span class="absolute -top-3 left-1/2 -translate-x-1/2 bg-gradient-to-r from-orange-500 to-red-600 text-white text-xs font-bold px-3 py-1 rounded-full tracking-wider uppercase">${escapeHtml(t('popularBadge'))}</span>`;
-                            titleColor = 'text-orange-400';
-                        }
-                        else if (p.style === 'cosmic') {
-                            highlightClass = 'lifetime-highlight bg-gray-800 relative transform transition-transform';
-                            badge = `<span class="absolute -top-3 left-1/2 -translate-x-1/2 bg-gradient-to-r from-purple-600 to-indigo-600 text-white text-xs font-bold px-3 py-1 rounded-full tracking-wider uppercase">${escapeHtml(t('lifetimeBadge'))}</span>`;
-                            titleColor = 'text-purple-400';
-                        }
-                        else if (p.style === 'halloween') { 
-                            highlightClass = 'halloween-highlight bg-gray-800 relative'; 
-                            titleColor = 'text-orange-500'; 
-                        }
-                        else if (p.style === 'christmas') { 
-                            highlightClass = 'christmas-highlight bg-gray-800 relative'; 
-                            titleColor = 'text-red-400'; 
-                        }
-                        else if (p.style === 'newyear') { 
-                            highlightClass = 'newyear-highlight bg-gray-800 relative'; 
-                            titleColor = 'text-yellow-400'; 
-                        }
-
-                        const planPrice = (typeof p.price === 'number' && isFinite(p.price)) ? p.price : 0;
-                        const isEn = window.STF_I18N.getLocale() === 'en';
-                        const priceDisplay = planPrice === 0 ? t('priceFree') : `R$ ${planPrice.toFixed(2).replace('.',',')}`;
-                        const periodDisplay = planPrice === 0 ? '' : (p.days > 0 ? t('planPeriodMonth') : `<span class="text-xs align-top">${escapeHtml(t('planPeriodOnce'))}</span>`);
-                        const buttonText = planPrice === 0 ? t('planCtaFree') : (p.days === 0 ? t('planCtaLifetime') : t('planCtaSubscribe'));
-                        const buttonLink = planPrice === 0 ? '/register' : `/checkout?plan=${safeId}`;
-                        const buttonClass = planPrice === 0 ? 
-                            "bg-gray-700 hover:bg-gray-600 text-gray-200" : 
-                            "bg-blue-600 hover:bg-blue-700 text-white shadow-lg shadow-blue-900/30";
-
-                        let featuresHtml = '';
-                        const features = (isEn && Array.isArray(p.featuresEn)) ? p.featuresEn : p.features;
-                        if (Array.isArray(features)) {
-                            features.forEach(f => {
-                                featuresHtml += `<li class="flex items-start gap-3 text-sm text-gray-300"><span class="text-green-400 mt-0.5 font-bold">✓</span> ${escapeHtml(f)}</li>`;
-                            });
-                        }
-
-                        const cardHtml = `
-                            <div class="${highlightClass} p-6 rounded-xl flex flex-col h-full relative">
-                                ${badge}
-                                <h3 class="text-2xl font-bold text-center mb-2 ${titleColor} tech-font mt-2">${escapeHtml((isEn && p.nameEn) ? p.nameEn : (p.name || ''))}</h3>
-                                <div class="text-center my-6">
-                                    <span class="text-4xl font-bold text-white">${priceDisplay}</span>
-                                    <span class="text-gray-400 font-medium">${periodDisplay}</span>
-                                </div>
-                                <ul class="space-y-4 mb-8 flex-grow border-t border-gray-700 pt-6">
-                                    ${featuresHtml}
-                                </ul>
-                                <a href="${buttonLink}" class="mt-auto w-full block text-center py-3 rounded-lg font-bold transition-all transform active:scale-95 ${buttonClass}">
-                                    ${buttonText}
-                                </a>
-                            </div>
-                        `;
-                        plansContainer.insertAdjacentHTML('beforeend', cardHtml);
-                    });
+                    if (!ssrRendered) {
+                        plansContainer.innerHTML = '';
+                        plans.forEach(p => {
+                            if (p.id === 'custom') return;
+                            // Mesmo renderizador do SSR: o cartão não muda entre servidor e navegador.
+                            plansContainer.insertAdjacentHTML('beforeend',
+                                window.STFPlanCard.render(p, isEn ? 'en' : 'pt-BR', { escape: escapeHtml, labels: cardLabels }));
+                        });
+                    }
 
                     const customPlan = plans.find(p => p.id === 'custom');
-                    if (customPlan) {
+                    if (customPlan && !plansContainer.querySelector('#customBuyButton')) {
                         const customHtml = `
                             <div class="bg-gray-900 border-2 border-dashed border-gray-700 p-6 rounded-xl flex flex-col h-full hover:border-cyan-500 transition-colors group">
                                 <h3 class="text-2xl font-bold text-center mb-2 text-white tech-font mt-2 group-hover:text-cyan-400 transition-colors">${escapeHtml(t('planCustom'))}</h3>
@@ -483,7 +433,8 @@
                     }
                 })
                 .catch(err => {
-                    plansContainer.innerHTML = `<div class="col-span-full text-center text-red-400">${escapeHtml(t('errorLoadPlans'))}</div>`;
+                    // Mantém os cartões do SSR quando eles já vieram prontos.
+                    if (!ssrRendered) plansContainer.innerHTML = `<div class="col-span-full text-center text-red-400">${escapeHtml(t('errorLoadPlans'))}</div>`;
                     console.error(err);
                 });
 

@@ -18,6 +18,7 @@ const SteamTotp = require('steam-totp');
 const { LoginSession, EAuthTokenPlatformType } = require('steam-session');
 const QRCode = require('qrcode');
 const SteamFeatures = require('./lib/steam-features');
+const PlanCard = require('./public/plan-card');
 
 console.log("[SYSTEM] Inicializando módulos...");
 
@@ -1489,6 +1490,11 @@ function decoratePlanLadderFeatures(p) {
         ? buildPlanBenefitLines(p, 'en').concat(extras.map(e => PLAN_EXTRA_EN[e] || e))
         : (Array.isArray(p.featuresEn) && p.featuresEn.length ? [...p.featuresEn] : [...features]);
 
+    // Nível usado pelo cartão da home (chips, destaques e "ver todos").
+    // null = plano criado no admin sem nível definido (o cartão usa os
+    // benefícios reais do banco, sem inventar recursos de nível).
+    decorated.benefitLevel = level;
+
     // Não promete mais de 32 jogos, mas não inventa valor onde o plano não tem.
     if (p.games !== undefined && p.games !== null) {
         decorated.games = Math.min(Number(p.games) || 0, STEAM_MAX_GAMES);
@@ -2027,61 +2033,81 @@ function escapeHtmlServer(v) {
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&#39;');
 }
-function renderPlanCardSsr(p, locale = 'pt-BR') {
-    const isEn = locale === 'en';
-    let highlightClass = 'bg-gray-800 border border-gray-700';
-    let badge = '';
-    let titleColor = 'text-white';
-
-    if (p.style === 'fire') {
-        highlightClass = 'premium-highlight bg-gray-800 relative transform transition-transform';
-        badge = '<span class="absolute -top-3 left-1/2 -translate-x-1/2 bg-gradient-to-r from-orange-500 to-red-600 text-white text-xs font-bold px-3 py-1 rounded-full tracking-wider uppercase">' + (isEn ? 'Most Popular' : 'Mais Popular') + '</span>';
-        titleColor = 'text-orange-400';
-    } else if (p.style === 'cosmic') {
-        highlightClass = 'lifetime-highlight bg-gray-800 relative transform transition-transform';
-        badge = '<span class="absolute -top-3 left-1/2 -translate-x-1/2 bg-gradient-to-r from-purple-600 to-indigo-600 text-white text-xs font-bold px-3 py-1 rounded-full tracking-wider uppercase">' + (isEn ? 'Lifetime' : 'Vital&iacute;cio') + '</span>';
-        titleColor = 'text-purple-400';
-    } else if (p.style === 'halloween') {
-        highlightClass = 'halloween-highlight bg-gray-800 relative';
-        titleColor = 'text-orange-500';
-    } else if (p.style === 'christmas') {
-        highlightClass = 'christmas-highlight bg-gray-800 relative';
-        titleColor = 'text-red-400';
-    } else if (p.style === 'newyear') {
-        highlightClass = 'newyear-highlight bg-gray-800 relative';
-        titleColor = 'text-yellow-400';
+const PLAN_CARD_LABELS = {
+    'pt-BR': {
+        free: 'Grátis',
+        month: '/mês',
+        once: 'único',
+        ctaFree: 'Criar Conta Grátis',
+        ctaLifetime: 'Comprar Vitalício',
+        ctaSubscribe: 'Assinar Agora',
+        popular: 'Mais Popular',
+        lifetime: 'Vitalício',
+        seeAll: 'Ver todos os recursos'
+    },
+    'en': {
+        free: 'Free',
+        month: '/month',
+        once: 'once',
+        ctaFree: 'Create Free Account',
+        ctaLifetime: 'Buy Lifetime',
+        ctaSubscribe: 'Subscribe Now',
+        popular: 'Most Popular',
+        lifetime: 'Lifetime',
+        seeAll: 'See all features'
     }
+};
 
-    const planPrice = (typeof p.price === 'number' && isFinite(p.price)) ? p.price : 0;
-    const priceDisplay = planPrice === 0 ? (isEn ? 'Free' : 'Gr&aacute;tis') : 'R$ ' + planPrice.toFixed(2).replace('.', ',');
-    const periodDisplay = planPrice === 0 ? '' : (p.days > 0 ? (isEn ? '/month' : '/m&ecirc;s') : '<span class="text-xs align-top">' + (isEn ? 'once' : '&Uacute;nico') + '</span>');
-    const buttonText = planPrice === 0 ? (isEn ? 'Create Free Account' : 'Criar Conta Gr&aacute;tis') : (p.days === 0 ? (isEn ? 'Buy Lifetime' : 'Comprar Vital&iacute;cio') : (isEn ? 'Subscribe Now' : 'Assinar Agora'));
-    const buttonLink = planPrice === 0 ? '/register' : '/checkout?plan=' + encodeURIComponent(p.id);
-    const buttonClass = planPrice === 0
-        ? 'bg-gray-700 hover:bg-gray-600 text-gray-200'
-        : 'bg-blue-600 hover:bg-blue-700 text-white shadow-lg shadow-blue-900/30';
+function renderPlanCardSsr(p, locale = 'pt-BR') {
+    const key = locale === 'en' ? 'en' : 'pt-BR';
+    return PlanCard.render(p, key, {
+        escape: escapeHtmlServer,
+        labels: PLAN_CARD_LABELS[key]
+    });
+}
 
-    const features = isEn && Array.isArray(p.featuresEn) ? p.featuresEn : p.features;
-    let featuresHtml = '';
-    if (Array.isArray(features)) {
-        features.forEach((f) => {
-            featuresHtml += '<li class="flex items-start gap-3 text-sm text-gray-300"><span class="text-green-400 mt-0.5 font-bold">&#10003;</span> ' + escapeHtmlServer(f) + '</li>';
+// Dados estruturados dos planos. Gerado a partir do banco (preço/nome reais),
+// nunca de valores fixos no HTML.
+function buildPlansJsonLd(plans, locale = 'pt-BR') {
+    const isEn = locale === 'en';
+    const base = 'https://stf-boost.onrender.com';
+    const items = [];
+    for (const p of plans) {
+        if (!p || typeof p.id !== 'string' || p.id === 'custom') continue;
+        const data = PlanCard.cardData(p, locale);
+        const name = (isEn && p.nameEn) ? p.nameEn : (p.name || p.id);
+        const url = data.isFree ? base + '/register' : base + '/checkout?plan=' + encodeURIComponent(p.id);
+        items.push({
+            '@type': 'ListItem',
+            position: items.length + 1,
+            item: {
+                '@type': 'Product',
+                name: name,
+                description: data.tagline,
+                image: base + '/logo.png',
+                sku: p.id,
+                url: url,
+                brand: { '@type': 'Brand', name: 'STF Boost' },
+                offers: {
+                    '@type': 'Offer',
+                    price: data.price.toFixed(2),
+                    priceCurrency: 'BRL',
+                    availability: 'https://schema.org/InStock',
+                    url: url
+                }
+            }
         });
     }
-
-    const planName = (isEn && p.nameEn) ? p.nameEn : (p.name || '');
-
-    return '<div class="' + highlightClass + ' p-6 rounded-xl flex flex-col h-full relative">' +
-        badge +
-        '<h3 class="text-2xl font-bold text-center mb-2 ' + titleColor + ' tech-font mt-2">' + escapeHtmlServer(planName) + '</h3>' +
-        '<div class="text-center my-6">' +
-        '<span class="text-4xl font-bold text-white">' + priceDisplay + '</span>' +
-        '<span class="text-gray-400 font-medium">' + periodDisplay + '</span>' +
-        '</div>' +
-        '<ul class="space-y-4 mb-8 flex-grow border-t border-gray-700 pt-6">' + featuresHtml + '</ul>' +
-        '<a href="' + buttonLink + '" class="mt-auto w-full block text-center py-3 rounded-lg font-bold transition-all transform active:scale-95 ' + buttonClass + '">' + buttonText + '</a>' +
-        '</div>';
+    if (!items.length) return '';
+    const json = JSON.stringify({
+        '@context': 'https://schema.org',
+        '@type': 'ItemList',
+        name: isEn ? 'STF Boost plans' : 'Planos STF Boost',
+        itemListElement: items
+    }).replace(/</g, '\\u003c');
+    return '<script type="application/ld+json">' + json + '</script>';
 }
+
 
 app.get('/', async (req, res) => {
     res.set('Cache-Control', 'public, max-age=0, must-revalidate');
@@ -2093,9 +2119,11 @@ app.get('/', async (req, res) => {
     try {
         const plans = await plansCollection.find({ active: true }).toArray();
         plans.sort((a, b) => (a.id === 'free' ? -1 : b.id === 'free' ? 1 : a.price - b.price));
-        const cards = plans.filter((p) => p.id !== 'custom').map(decoratePlanLadderFeatures).map((p) => renderPlanCardSsr(p, locale)).join('\n');
-        let html = getIndexHtml().replace('<!--PLANS_SSR-->', cards);
-        html = html.replace(/<html lang="[^"]*"/i, `<html lang="${locale}" data-locale="${locale}"`);
+        const decoratedPlans = plans.filter((p) => p.id !== 'custom').map(decoratePlanLadderFeatures);
+        const cards = decoratedPlans.map((p) => renderPlanCardSsr(p, locale)).join('\n');
+        let html = getIndexHtml().replace('<!--PLANS_SSR-->', () => cards);
+        html = html.replace('<!--PLANS_JSONLD-->', () => buildPlansJsonLd(decoratedPlans, locale));
+        html = html.replace(/<html lang="[^"]*"/i, () => `<html lang="${locale}" data-locale="${locale}"`);
         return res.type('html').send(html);
     } catch (e) {
         console.error('[SSR] Falha ao renderizar a home, enviando HTML estático:', e.message);
@@ -3044,6 +3072,7 @@ if (process.env.NODE_ENV === 'test') {
         getClientIp, evaluateReferralRisk, runFraudScan, emitFraudEvent, recordBlockedReferral,
         resolveAccountCredentials, shouldAutoStartAccount, persistAccountDesiredState,
         startWorkerForAccount, stopWorkerForAccount,
+        renderPlanCardSsr, buildPlansJsonLd,
         liveAccounts,
     };
     if (typeof module.exports.liveAccounts !== 'object') module.exports.liveAccounts = {};

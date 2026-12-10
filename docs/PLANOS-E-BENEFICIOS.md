@@ -66,7 +66,7 @@ Plano `custom` mostra “Duração/Contas/Jogos configuráveis”.
 O plano mais caro da loja foi criado pelo admin, então o ID dele não está no mapa interno. Duas consequências:
 
 - **Nome e benefícios do banco são preservados** — nada é renomeado nem regravado.
-- O nível de benefícios precisa ser informado, senão os usuários ficam no nível 0.
+- O nível de benefícios precisa ser informado, senão os usuários ficam no nível 0 e o cartão mostra apenas os benefícios cadastrados no banco (sem destaques de nível).
 
 No modal **Gestão de Planos → Nível de Benefícios (0-5)** escolha o nível correto.
 Ao salvar, o backend grava `level` no documento do plano e o cache passa a usar esse nível para:
@@ -79,6 +79,32 @@ Se um plano ficar sem nível, o servidor registra um aviso no log:
 ```text
 [PLANS] Plano "xxx" (Nome) não tem nível definido; defina 0-5 no painel admin...
 ```
+
+---
+
+## Cartão da home (anti-poluição)
+
+A lista completa continua existindo, mas não é despejada de uma vez. Cada cartão mostra:
+
+1. **Linha de apoio** por nível (ex.: “Cartas e amigos no automático”).
+2. **3 chips** com os dados reais do plano: duração, contas e jogos.
+3. **Até 4 destaques** — os recursos mais fortes do nível.
+4. **“Ver todos os recursos”** (`<details>`): o restante da lista, incluindo extras do admin. Nada é removido do HTML, então o conteúdo segue rastreável.
+5. **CTA** com o preço e o link de checkout do plano.
+
+O cartão é renderizado pelo mesmo módulo no servidor e no navegador: `public/plan-card.js`.
+O SSR usa `renderPlanCardSsr`; `/api/plans` devolve `benefitLevel` para o cliente montar exatamente o mesmo cartão.
+As linhas numéricas do plano não se repetem dentro do “ver todos”, porque os chips já as mostram.
+
+Plano criado no admin **sem nível definido** (`benefitLevel = null`) não inventa recursos de nível: o cartão usa como destaques os primeiros benefícios reais gravados no banco (ou o conjunto básico, se não houver nenhum).
+
+O CSS dos cartões vive em `public/style.css` (seção 12), com classes `plan-*` próprias — não depende de classes Tailwind geradas sob demanda.
+
+### Dados estruturados
+
+- `<!--PLANS_JSONLD-->` é substituído em `GET /` por um `ItemList` de `Product`/`Offer` gerado a partir do banco (nome, preço e moeda reais).
+- Se o banco falhar e o HTML estático for servido, o placeholder fica apenas como comentário HTML (sem schema inválido).
+- O `Service` estático não repete mais `AggregateOffer` fixo, para não conflitar com os preços reais.
 
 ---
 

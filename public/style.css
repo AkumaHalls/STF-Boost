@@ -1105,3 +1105,227 @@ input:checked + .slider:before { transform: translateX(26px); }
     .setting-selects select { width: 50%; max-width: none; }
     .settings-upgrade { align-items: flex-start; }
 }
+
+/* ============================================= */
+/* 12. CARTÕES DE PLANO (HOME)                   */
+/* Um cartão = 3 chips + 4 destaques + detalhes. */
+/* ============================================= */
+
+.plan-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    padding: 28px 22px 22px;
+    border-radius: 16px;
+    border: 1px solid #273449;
+    background: linear-gradient(180deg, #131c2b 0%, #0f1725 100%);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.plan-card:hover {
+    border-color: #3b82f6;
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+}
+
+.plan-ribbon {
+    position: absolute;
+    top: -12px;
+    left: 50%;
+    transform: translateX(-50%);
+    white-space: nowrap;
+    padding: 5px 12px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: #fff;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+}
+.plan-ribbon-hot { background: linear-gradient(90deg, #f97316, #dc2626); }
+.plan-ribbon-lifetime { background: linear-gradient(90deg, #7c3aed, #4f46e5); }
+
+.plan-tagline {
+    margin: 0 0 6px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: #64748b;
+}
+.plan-name {
+    margin: 0 0 12px;
+    font-size: 1.45rem;
+    font-weight: 800;
+    line-height: 1.2;
+}
+.plan-price {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0 0 16px;
+}
+.plan-price-value {
+    font-size: 2rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    color: #fff;
+    line-height: 1;
+}
+.plan-price-period {
+    font-size: 14px;
+    font-weight: 600;
+    color: #94a3b8;
+}
+.plan-price-once {
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.plan-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0 0 18px;
+    padding: 0;
+    list-style: none;
+}
+.plan-chip {
+    padding: 6px 10px;
+    border-radius: 999px;
+    border: 1px solid rgba(59, 130, 246, 0.28);
+    background: rgba(59, 130, 246, 0.12);
+    color: #bfdbfe;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+}
+
+.plan-highlights {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    flex: 1;
+    margin: 0 0 16px;
+    padding: 16px 0 0;
+    border-top: 1px solid rgba(148, 163, 184, 0.16);
+    list-style: none;
+}
+.plan-highlight {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    font-size: 14px;
+    line-height: 1.35;
+    color: #cbd5e1;
+}
+.plan-check {
+    flex: 0 0 18px;
+    width: 18px;
+    height: 18px;
+    margin-top: 1px;
+    border-radius: 50%;
+    background: rgba(34, 197, 94, 0.16);
+    color: #4ade80;
+    font-size: 11px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.plan-more { margin: 0 0 16px; }
+.plan-more summary {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 5px 0;
+    list-style: none;
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 600;
+    color: #93c5fd;
+}
+.plan-more summary::-webkit-details-marker { display: none; }
+.plan-more summary::before {
+    content: '';
+    width: 6px;
+    height: 6px;
+    border-right: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+    transform: rotate(45deg);
+    transition: transform 0.2s ease;
+}
+.plan-more[open] summary::before { transform: rotate(-135deg); }
+.plan-more summary:hover { color: #bfdbfe; }
+.plan-more summary:focus-visible {
+    outline: 2px solid #3b82f6;
+    outline-offset: 2px;
+    border-radius: 4px;
+}
+.plan-more ul {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 6px 0 0;
+    padding: 0;
+    list-style: none;
+}
+.plan-more li {
+    position: relative;
+    padding-left: 13px;
+    font-size: 12.5px;
+    line-height: 1.4;
+    color: #94a3b8;
+}
+.plan-more li::before {
+    content: '·';
+    position: absolute;
+    left: 2px;
+    color: #64748b;
+}
+
+.plan-cta {
+    display: block;
+    width: 100%;
+    margin-top: auto;
+    padding: 13px 16px;
+    border-radius: 10px;
+    text-align: center;
+    font-size: 15px;
+    font-weight: 700;
+    transition: background-color 0.2s ease, filter 0.2s ease, transform 0.12s ease;
+}
+.plan-cta:active { transform: scale(0.97); }
+.plan-cta-free {
+    background: #334155;
+    color: #e2e8f0;
+}
+.plan-cta-free:hover { background: #475569; }
+.plan-cta-buy {
+    background: #2563eb;
+    color: #fff;
+    box-shadow: 0 8px 22px rgba(37, 99, 235, 0.3);
+}
+.plan-cta-buy:hover { background: #1d4ed8; }
+
+@media (max-width: 640px) {
+    .plan-card { padding: 24px 18px 18px; }
+    .plan-name { font-size: 1.3rem; }
+    .plan-price-value { font-size: 1.8rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .plan-card,
+    .plan-cta,
+    .plan-more summary::before { transition: none; }
+    .premium-highlight,
+    .lifetime-highlight,
+    .halloween-highlight,
+    .christmas-highlight,
+    .newyear-highlight { animation: none !important; }
+}
