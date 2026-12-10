@@ -2378,24 +2378,45 @@ apiRouter.use(apiErrorHandler);
 
 // API Admin
 adminApiRouter.use(isAdminAuthenticated);
-adminApiRouter.get('/users', ah(async (req, res) => { 
+adminApiRouter.get('/users', ah(async (req, res) => {
     const page = Math.max(1, parseInt(req.query.page) || 1);
     const limit = Math.min(200, Math.max(1, parseInt(req.query.limit) || 20));
     const skip = (page - 1) * limit;
+    const search = typeof req.query.search === 'string' ? req.query.search.trim() : '';
+    const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const filter = search ? { username: { $regex: escapeRegex(search), $options: 'i' } } : {};
 
-    const total = await usersCollection.countDocuments({});
+    const total = await usersCollection.countDocuments(filter);
     const users = await usersCollection.aggregate([
+        { $match: filter },
         { $sort: { _id: -1 } },
         { $skip: skip },
         { $limit: limit },
-        {
-            $addFields: { userIdStr: { $toString: "$_id" } }
-        },
+        { $addFields: { userIdStr: { $toString: "$_id" } } },
         {
             $lookup: {
                 from: "accounts",
-                localField: "userIdStr",
-                foreignField: "ownerUserID",
+                let: { ownerId: "$userIdStr" },
+                pipeline: [
+                    { $match: { $expr: { $eq: ["$ownerUserID", "$$ownerId"] } } },
+                    {
+                        $project: {
+                            username: 1,
+                            steamId: 1,
+                            desiredState: 1,
+                            lastRunningAt: 1,
+                            updatedAt: 1,
+                            hasToken: { $cond: [{ $ifNull: ["$refreshToken", false] }, true, false] },
+                            hasLegacyPassword: { $cond: [{ $ifNull: ["$password", false] }, true, false] },
+                            hasSharedSecret: {
+                                $cond: [{ $ifNull: ["$settings.sharedSecret", false] }, true, false]
+                            },
+                            gamesCount: { $size: { $ifNull: ["$games", []] } }
+                        }
+                    },
+                    { $sort: { username: 1 } },
+                    { $limit: 200 }
+                ],
                 as: "steamAccounts"
             }
         },
@@ -2409,6 +2430,7 @@ adminApiRouter.get('/users', ah(async (req, res) => {
                 freeHoursRemaining: 1,
                 planExpiresAt: 1,
                 createdAt: 1,
+                registrationIP: 1,
                 referralCount: 1,
                 referredBy: 1,
                 steamAccounts: 1
@@ -2416,19 +2438,13 @@ adminApiRouter.get('/users', ah(async (req, res) => {
         }
     ]).toArray();
 
-    for (let u of users) {
-        u.steamAccounts = (u.steamAccounts || []).map(a => ({
-            username: a.username,
-            hasSharedSecret: !!(a.settings && a.settings.sharedSecret)
-        }));
-    }
-
     res.json({
         users,
         total,
         page,
         limit,
-        totalPages: Math.ceil(total / limit)
+        search,
+        totalPages: Math.max(1, Math.ceil(total / limit))
     });
 }));
 
@@ -2598,7 +2614,59 @@ adminApiRouter.get('/maintenance-status', ah(async (req, res) => {
     const setting = await siteSettingsCollection.findOne({ _id: 'maintenance' });
     res.json({ active: setting && setting.active === true });
 }));
-adminApiRouter.get('/account-password/:username', ah(async (req, res) => { const username = req.params.username; if (!isStr(username, 1, 64)) return res.status(400).json({ message: "Conta inválida." }); const acc = await accountsCollection.findOne({ username }); if (!acc) return res.status(404).json({ message: "Conta não encontrada." }); const pass = decrypt(acc.password); res.json({ password: pass || "Erro ao descriptografar" }); }));
+// Admin: diagnóstico da credencial de uma conta Steam. Não devolve senha em texto puro.
+// Para contas novas, a senha não existe mais: somente o refresh token fica salvo.
+adminApiRouter.get('/account-credential/:username', ah(async (req, res) => {
+    const username = req.params.username;
+    if (!isStr(username, 1, 64)) return res.status(400).json({ message: "Conta inválida." });
+    const acc = await accountsCollection.findOne({ username });
+    if (!acc) return res.status(404).json({ message: "Conta não encontrada." });
+
+    const hasToken = !!acc.refreshToken;
+    const hasLegacyPassword = !!acc.password;
+    const legacyDecryptOk = hasLegacyPassword ? !!decrypt(acc.password) : null;
+    const live = liveAccounts[username];
+
+    res.json({
+        username,
+        steamId: acc.steamId || null,
+        hasToken,
+        hasLegacyPassword,
+        legacyDecryptOk,
+        needsReconnect: !hasToken && !hasLegacyPassword,
+        desiredState: acc.desiredState || (live && live.desiredState) || null,
+        liveStatus: live ? live.status : null
+    });
+}));
+
+// Admin: força uma conta para “Reconectar conta”. Remove token inválido/expirado sem
+// tocar em senha legada, permitindo fallback quando ela ainda existir.
+adminApiRouter.post('/account-force-reconnect', ah(async (req, res) => {
+    const username = req.body && req.body.username;
+    if (!isStr(username, 1, 64)) return res.status(400).json({ message: "Conta inválida." });
+    if (req.body && req.body.confirm !== true && req.body.confirm !== 'true') return res.status(400).json({ message: "Confirmação necessária." });
+
+    const acc = await accountsCollection.findOne({ username });
+    if (!acc) return res.status(404).json({ message: "Conta não encontrada." });
+
+    await accountsCollection.updateOne(
+        { username },
+        { $unset: { refreshToken: "" }, $set: { desiredState: 'stopped' } }
+    );
+
+    const live = liveAccounts[username];
+    if (live) {
+        live.manual_logout = true;
+        persistAccountDesiredState(live, 'stopped');
+        cleanupAccount(live);
+        live.refreshToken = null;
+        live.encryptedRefreshToken = null;
+        live.status = "Reconectar conta";
+    }
+
+    sendDiscordNotification("🛡️ Reconexão solicitada", `Admin marcou a conta ${username} para reconexão.`, 16776960, "Admin", "alert");
+    res.json({ message: "Conta marcada para reconexão. O dono precisa conectar novamente pelo painel." });
+}));
 
 adminApiRouter.use(apiErrorHandler);
 

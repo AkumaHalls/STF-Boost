@@ -7,7 +7,7 @@
     <title>Admin - STF Boost</title>
     <link rel="icon" href="/favicon.ico" sizes="32x32">
     <link rel="icon" type="image/png" href="/logo-80.png">
-    <link rel="stylesheet" href="/style.css?v=2.5">
+    <link rel="stylesheet" href="/style.css?v=2.6">
     <style>
         /* Override performance killers no admin */
         .admin-card { backdrop-filter: none !important; }
@@ -130,6 +130,12 @@
 
                 <div class="admin-card">
                     <h2>Usuários</h2>
+                    <div class="admin-form" style="margin-bottom:12px;">
+                        <label for="userSearchInput">Buscar usuário:</label>
+                        <input type="text" id="userSearchInput" placeholder="nome do usuário" style="max-width:260px;">
+                        <button id="userSearchButton" class="assign-key-btn">Buscar</button>
+                        <button id="userClearSearchButton" class="remove-btn">Limpar</button>
+                    </div>
                     <div class="admin-table-wrapper">
                         <table class="admin-table">
                             <thead><tr><th>Usuário</th><th>Plano</th><th>Contas Steam</th><th>Status</th><th>Chave de Rec.</th><th>Ações</th></tr></thead>
@@ -381,6 +387,23 @@
             const refreshFraudBtn = document.getElementById('refreshFraudButton');
             if (refreshFraudBtn) refreshFraudBtn.onclick = () => fetchFraudAlerts();
 
+            const userSearchInput = document.getElementById('userSearchInput');
+            const userSearchBtn = document.getElementById('userSearchButton');
+            const userClearSearchBtn = document.getElementById('userClearSearchButton');
+            const runUserSearch = () => {
+                userSearch = (userSearchInput.value || '').trim();
+                currentPage = 1;
+                fetchUsers(1);
+            };
+            if (userSearchBtn) userSearchBtn.onclick = runUserSearch;
+            if (userSearchInput) userSearchInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') runUserSearch(); });
+            if (userClearSearchBtn) userClearSearchBtn.onclick = () => {
+                if (userSearchInput) userSearchInput.value = '';
+                userSearch = '';
+                currentPage = 1;
+                fetchUsers(1);
+            };
+
             async function fetchGlobalAlert() {
                 try {
                     const res = await fetch('/api/global-alert');
@@ -462,11 +485,15 @@
             };
 
             let _usersData = [];
-            async function fetchUsers() {
-                const res = await fetch(`/api/admin/users?page=${currentPage}&limit=20`);
+            let userSearch = '';
+            async function fetchUsers(page = currentPage) {
+                currentPage = Math.max(1, page);
+                const qs = new URLSearchParams({ page: String(currentPage), limit: '20' });
+                if (userSearch) qs.set('search', userSearch);
+                const res = await fetch(`/api/admin/users?${qs.toString()}`);
                 const data = await res.json();
-                totalPages = data.totalPages;
-                _usersData = data.users;
+                totalPages = data.totalPages || 1;
+                _usersData = data.users || [];
                 renderUsers(data);
             }
             
@@ -564,22 +591,56 @@
                         document.getElementById('accountsModalTitle').textContent = `Contas de ${username}`;
                         let html = '';
                         user.steamAccounts.forEach(acc => {
-                            const ss = acc.hasSharedSecret ? ` <br><strong style="color:var(--primary-color)">2FA:</strong> <span style="color:#ffd700">Salvo ✓</span>` : '';
-                            html += `<div style="padding:8px;margin-bottom:6px;background:rgba(0,0,0,0.3);border-radius:4px;border:1px solid rgba(0,255,255,0.2);">
+                            const cred = acc.hasToken
+                                ? '<span style="color:#4ade80;font-weight:bold;">Token ativo</span>'
+                                : (acc.hasLegacyPassword ? '<span style="color:#fbbf24;font-weight:bold;">Senha legada</span>' : '<span style="color:#f87171;font-weight:bold;">Sem credencial</span>');
+                            const mixed = acc.hasToken && acc.hasLegacyPassword ? ' + senha legada' : '';
+                            const ss = acc.hasSharedSecret ? ' <span style="color:#ffd700">· 2FA salvo ✓</span>' : '';
+                            const desired = acc.desiredState ? ` · ${escapeHtml(acc.desiredState)}` : '';
+                            html += `<div style="padding:10px;margin-bottom:8px;background:rgba(0,0,0,0.3);border-radius:4px;border:1px solid rgba(0,255,255,0.2);" data-acc="${escapeHtml(acc.username)}">
                                 <strong style="color:var(--primary-color)">U:</strong> ${escapeHtml(acc.username)}<br>
-                                <strong style="color:var(--primary-color)">P:</strong> <a href="#" class="show-pass" data-user="${escapeHtml(acc.username)}" style="color:#ff6B6B">Mostrar</a>${ss}
+                                <strong style="color:var(--primary-color)">Credencial:</strong> ${cred}${mixed}${ss}${desired}<br>
+                                <strong style="color:var(--primary-color)">Jogos:</strong> ${acc.gamesCount || 0}
+                                <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+                                    <button class="show-cred" data-user="${escapeHtml(acc.username)}">Ver diagnóstico</button>
+                                    <button class="force-reconnect" data-user="${escapeHtml(acc.username)}" style="border-color:#f87171;color:#f87171;">Solicitar reconexão</button>
+                                </div>
+                                <div class="cred-info" style="margin-top:8px;font-size:12px;color:#c7d5e0;"></div>
                             </div>`;
                         });
                         document.getElementById('accountsModalBody').innerHTML = html;
                         document.getElementById('accountsModalBody').onclick = async (ev) => {
-                            if (ev.target.classList.contains('show-pass')) {
+                            if (ev.target.classList.contains('show-cred')) {
                                 ev.preventDefault();
                                 const username = ev.target.dataset.user;
+                                const box = ev.target.closest('[data-acc]').querySelector('.cred-info');
+                                box.textContent = 'Verificando...';
                                 try {
-                                    const res = await fetch(`/api/admin/account-password/${encodeURIComponent(username)}`);
+                                    const res = await fetch(`/api/admin/account-credential/${encodeURIComponent(username)}`);
                                     const data = await res.json();
-                                    if(res.ok) { ev.target.textContent = data.password; ev.target.style.cursor = 'text'; ev.target.removeAttribute('href'); }
-                                } catch(err) { showToast('Erro ao buscar senha.', 'error'); }
+                                    if (!res.ok) { box.textContent = data.message || 'Erro ao consultar credencial.'; return; }
+                                    let text = data.hasToken
+                                        ? 'Token de sessão ativo. A senha não é necessária nem armazenada.'
+                                        : (data.hasLegacyPassword
+                                            ? (data.legacyDecryptOk ? 'Senha legada presente e descriptografável. Recomenda-se reconectar para virar token.' : 'Senha legada presente, mas a chave de criptografia não consegue descriptografar.')
+                                            : 'Nenhuma credencial válida. É necessário o dono reconectar pelo painel.');
+                                    box.textContent = text;
+                                } catch(err) { box.textContent = 'Erro ao consultar credencial.'; }
+                            }
+                            if (ev.target.classList.contains('force-reconnect')) {
+                                ev.preventDefault();
+                                const username = ev.target.dataset.user;
+                                if (!confirm(`Marcar ${username} para reconexão? O token salvo será removido.`)) return;
+                                try {
+                                    const res = await fetch('/api/admin/account-force-reconnect', {
+                                        method:'POST',
+                                        headers:{'Content-Type':'application/json'},
+                                        body:JSON.stringify({ username, confirm:true })
+                                    });
+                                    const data = await res.json();
+                                    showToast(data.message, res.ok ? 'info' : 'error');
+                                    if (res.ok) fetchUsers();
+                                } catch(err) { showToast('Erro ao solicitar reconexão.', 'error'); }
                             }
                         };
                         document.getElementById('accountsModal').style.display = 'block';
