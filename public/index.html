@@ -32,7 +32,8 @@
     <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="/fonts.css?v=1">
     <link rel="stylesheet" href="/tailwind.css?v=1.0">
-    <link rel="stylesheet" href="/style.css?v=2.5">
+    <link rel="stylesheet" href="/style.css?v=2.6">
+    <script src="/i18n.js?v=2"></script>
 
     <script type="application/ld+json">
     {
@@ -102,7 +103,7 @@
     </style>
     <script async defer src="https://akuma-labs.duckdns.org/tracker.js" integrity="sha384-RV4XP/LuftQe3C9FbdNq4f1tUm1bXNE3piWmNTsyVkqImceqv9WFspWE53Dg9TLl" crossorigin="anonymous" data-website-id="cmnf7gbzi000c45uwzu1aio1m"></script>
 </head>
-<body class="bg-gray-900 text-white">
+<body class="bg-gray-900 text-white" data-page="landing">
 
     <header class="container mx-auto p-4 flex justify-between items-center">
         <div class="flex items-center gap-2">
@@ -110,15 +111,22 @@
             <span class="text-2xl tech-font">STF Boost</span>
         </div>
         <nav class="hidden md:flex items-center gap-6">
-            <a href="#how-it-works" class="hover:text-blue-400 transition-colors">Como Funciona</a>
-            <a href="#pricing" class="hover:text-blue-400 transition-colors">Preços</a>
-            <a href="#faq" class="hover:text-blue-400 transition-colors">FAQ</a>
-            <a href="/artigos" class="hover:text-blue-400 transition-colors">Artigos</a>
-            <a href="/guia" class="hover:text-blue-400 transition-colors">Guia</a>
+            <a href="#how-it-works" class="hover:text-blue-400 transition-colors" data-i18n="navHow">Como Funciona</a>
+            <a href="#pricing" class="hover:text-blue-400 transition-colors" data-i18n="pricing">Preços</a>
+            <a href="#faq" class="hover:text-blue-400 transition-colors" data-i18n="navFaq">FAQ</a>
+            <a href="/artigos" class="hover:text-blue-400 transition-colors" data-i18n="navArticles">Artigos</a>
+            <a href="/guia" class="hover:text-blue-400 transition-colors" data-i18n="navGuide">Guia</a>
+            <label class="flex items-center gap-2 text-sm text-gray-300">
+                <span data-i18n="language">Idioma</span>
+                <select id="languageSelect" aria-label="Idioma" style="background:#111827;color:#e5e7eb;border:1px solid rgba(255,255,255,0.12);border-radius:6px;padding:6px 8px;">
+                    <option value="pt-BR">Português (BR)</option>
+                    <option value="en">English</option>
+                </select>
+            </label>
         </nav>
         <div class="flex items-center gap-4" id="header-auth-buttons">
-            <a href="/login" class="text-sm px-4 py-2 rounded-md hover:bg-gray-700 transition-colors">Login</a>
-            <a href="/register" class="text-sm bg-blue-600 px-4 py-2 rounded-md hover:bg-blue-700 transition-colors font-bold">Começar Agora</a>
+            <a href="/login" class="text-sm px-4 py-2 rounded-md hover:bg-gray-700 transition-colors" data-i18n="login">Login</a>
+            <a href="/register" class="text-sm bg-blue-600 px-4 py-2 rounded-md hover:bg-blue-700 transition-colors font-bold" data-i18n="startNow">Começar Agora</a>
         </div>
     </header>
 
@@ -126,72 +134,87 @@
         <section class="container mx-auto px-4 py-20 text-center flex flex-col items-center">
             <div class="inline-flex items-center gap-2 bg-blue-900/40 border border-blue-700/50 rounded-full px-4 py-1.5 text-sm text-blue-300 mb-6">
                 <span class="w-2 h-2 bg-green-400 rounded-full animate-pulse"></span>
-                Serviço 100% online — nada de download
+                <span data-i18n="serviceOnline">Serviço 100% online — nada de download</span>
             </div>
             <h1 class="text-5xl md:text-7xl font-bold mb-6 tech-font leading-tight">
-                AUMENTE SUAS <span class="text-blue-400">HORAS STEAM</span>
+                <span data-i18n="heroTitlePre">AUMENTE SUAS</span> <span class="text-blue-400" data-i18n="heroTitleHighlight">HORAS STEAM</span>
             </h1>
             <p class="text-xl text-gray-300 mb-10 max-w-2xl">
-                Horas reais no seu perfil sem deixar o PC ligado. Seguro, rápido e sem risco de banimento (VAC-Free).<br>
-                <span class="text-blue-300 font-semibold">Ganhe 50 horas grátis ao criar sua conta.</span>
+                <span data-i18n="heroSubtitle">Horas reais no seu perfil sem deixar o PC ligado. Seguro, rápido e sem risco de banimento (VAC-Free).</span><br>
+                <span class="text-blue-300 font-semibold" data-i18n="heroFreeSub">Ganhe 50 horas grátis ao criar sua conta.</span>
             </p>
             <div class="flex flex-col sm:flex-row gap-4 mb-12">
-                <a href="/register" class="bg-blue-600 px-10 py-4 rounded-md text-lg font-bold hover:bg-blue-700 transition-colors shadow-lg shadow-blue-900/50">
+                <a href="/register" class="bg-blue-600 px-10 py-4 rounded-md text-lg font-bold hover:bg-blue-700 transition-colors shadow-lg shadow-blue-900/50" data-i18n="startFree">
                     Começar de Graça
                 </a>
-                <a href="#pricing" class="bg-gray-700 px-10 py-4 rounded-md text-lg font-semibold hover:bg-gray-600 transition-colors">
+                <a href="#pricing" class="bg-gray-700 px-10 py-4 rounded-md text-lg font-semibold hover:bg-gray-600 transition-colors" data-i18n="viewPlans">
                     Ver Planos
                 </a>
             </div>
             <div class="flex flex-wrap justify-center gap-8 text-sm text-gray-400">
-                <span class="flex items-center gap-2"><span class="text-green-400 text-lg">✓</span> Zero VAC</span>
-                <span class="flex items-center gap-2"><span class="text-green-400 text-lg">✓</span> 50h Grátis</span>
-                <span class="flex items-center gap-2"><span class="text-green-400 text-lg">✓</span> Suporte 24/7</span>
-                <span class="flex items-center gap-2"><span class="text-green-400 text-lg">✓</span> Pagamento Seguro</span>
+                <span class="flex items-center gap-2"><span class="text-green-400 text-lg">✓</span> <span data-i18n="checkVac">Zero VAC</span></span>
+                <span class="flex items-center gap-2"><span class="text-green-400 text-lg">✓</span> <span data-i18n="check50">50h Grátis</span></span>
+                <span class="flex items-center gap-2"><span class="text-green-400 text-lg">✓</span> <span data-i18n="checkSupport">Suporte 24/7</span></span>
+                <span class="flex items-center gap-2"><span class="text-green-400 text-lg">✓</span> <span data-i18n="checkPayment">Pagamento Seguro</span></span>
             </div>
         </section>
     </main>
 
     <section id="how-it-works" class="container mx-auto px-4 py-24">
-        <h2 class="text-4xl font-bold text-center mb-4 tech-font">Como <span class="text-blue-400">Funciona</span></h2>
-        <p class="text-gray-400 text-center mb-12 max-w-xl mx-auto">3 passos simples para começar a acumular horas no seu perfil Steam</p>
+        <h2 class="text-4xl font-bold text-center mb-4 tech-font"><span data-i18n="howTitlePre">Como</span> <span class="text-blue-400" data-i18n="howTitleHighlight">Funciona</span></h2>
+        <p class="text-gray-400 text-center mb-12 max-w-xl mx-auto" data-i18n="howSubtitle">3 passos simples para começar a acumular horas no seu perfil Steam</p>
         <div class="grid md:grid-cols-3 gap-8 max-w-5xl mx-auto">
             <div class="text-center">
                 <div class="step-number bg-blue-600 text-white mx-auto mb-4">1</div>
-                <h3 class="text-xl font-semibold mb-2">Crie sua Conta</h3>
-                <p class="text-gray-400 text-sm">Registre-se gratuitamente e ganhe <strong class="text-white">50 horas de boost</strong> sem pagar nada.</p>
+                <h3 class="text-xl font-semibold mb-2" data-i18n="step1Title">Crie sua Conta</h3>
+                <p class="text-gray-400 text-sm" data-i18n="step1Desc">Registre-se gratuitamente e ganhe 50 horas de boost sem pagar nada.</p>
             </div>
             <div class="text-center">
                 <div class="step-number bg-blue-600 text-white mx-auto mb-4">2</div>
-                <h3 class="text-xl font-semibold mb-2">Adicione sua Steam</h3>
-                <p class="text-gray-400 text-sm">Informe login e senha da conta que deseja boostar. Seus dados ficam <strong class="text-white">criptografados</strong>.</p>
+                <h3 class="text-xl font-semibold mb-2" data-i18n="step2Title">Conecte sua Steam</h3>
+                <p class="text-gray-400 text-sm" data-i18n="step2Desc">Adicione por QR Code, login e 2FA. Guardamos apenas um token de sessão criptografado.</p>
             </div>
             <div class="text-center">
                 <div class="step-number bg-blue-600 text-white mx-auto mb-4">3</div>
-                <h3 class="text-xl font-semibold mb-2">Pronto!</h3>
-                <p class="text-gray-400 text-sm">Nossos servidores mantêm sua conta online 24/7. As horas acumulam na Steam <strong class="text-white">automagicamente</strong>.</p>
+                <h3 class="text-xl font-semibold mb-2" data-i18n="step3Title">Pronto!</h3>
+                <p class="text-gray-400 text-sm" data-i18n="step3Desc">Nossos servidores mantêm sua conta online 24/7. As horas acumulam na Steam automaticamente.</p>
             </div>
         </div>
     </section>
 
     <section id="features" class="bg-gray-800 py-24">
         <div class="container mx-auto px-4">
-            <h2 class="text-4xl font-bold text-center mb-12 tech-font">Porquê escolher o <span class="text-blue-400">STF Boost</span>?</h2>
+            <h2 class="text-4xl font-bold text-center mb-12 tech-font"><span data-i18n="featuresTitlePre">Por que escolher o</span> <span class="text-blue-400" data-i18n="featuresTitleHighlight">STF Boost</span>?</h2>
             <div class="grid md:grid-cols-3 gap-8">
                 <div class="bg-gray-900 p-8 rounded-xl border border-gray-700 hover:border-blue-500 transition-colors text-center">
                     <div class="text-5xl mb-4">🎮</div>
-                    <h3 class="text-2xl font-semibold mb-3 text-blue-300">50 Horas Grátis</h3>
-                    <p class="text-gray-400">Crie sua conta agora e receba 50 horas de boost sem custo. Horas renováveis todo mês no plano Free.</p>
+                    <h3 class="text-2xl font-semibold mb-3 text-blue-300" data-i18n="feat50Title">50 Horas Grátis</h3>
+                    <p class="text-gray-400" data-i18n="feat50Desc">Crie sua conta e receba horas renováveis para testar o boost sem custo.</p>
                 </div>
                 <div class="bg-gray-900 p-8 rounded-xl border border-gray-700 hover:border-blue-500 transition-colors text-center">
                     <div class="text-5xl mb-4">🛡️</div>
-                    <h3 class="text-2xl font-semibold mb-3 text-blue-300">Zero VAC / Seguro</h3>
-                    <p class="text-gray-400">Não mexemos em arquivos de jogo nem memória. Apenas simulamos presença na Steam via protocolos oficiais. Milhares de horas boostadas sem banimentos.</p>
+                    <h3 class="text-2xl font-semibold mb-3 text-blue-300" data-i18n="featVacTitle">Zero VAC / Seguro</h3>
+                    <p class="text-gray-400" data-i18n="featVacDesc">Não mexemos em arquivos de jogo nem memória. Apenas simulamos presença na Steam via protocolos oficiais.</p>
                 </div>
                 <div class="bg-gray-900 p-8 rounded-xl border border-gray-700 hover:border-blue-500 transition-colors text-center">
                     <div class="text-5xl mb-4">⚙️</div>
-                    <h3 class="text-2xl font-semibold mb-3 text-blue-300">Painel Completo</h3>
-                    <p class="text-gray-400">Adicione jogos, defina status, veja horas em tempo real. Tudo pelo navegador, direto do celular ou PC.</p>
+                    <h3 class="text-2xl font-semibold mb-3 text-blue-300" data-i18n="featPanelTitle">Painel Completo</h3>
+                    <p class="text-gray-400" data-i18n="featPanelDesc">Adicione jogos, ajuste status, configure cartas e acompanhe tudo pelo navegador.</p>
+                </div>
+                <div class="bg-gray-900 p-8 rounded-xl border border-gray-700 hover:border-blue-500 transition-colors text-center">
+                    <div class="text-5xl mb-4">📱</div>
+                    <h3 class="text-2xl font-semibold mb-3 text-blue-300" data-i18n="featLoginTitle">QR Code e 2FA</h3>
+                    <p class="text-gray-400" data-i18n="featLoginDesc">Conecte pelo aplicativo da Steam ou login com código. Sem guardar sua senha.</p>
+                </div>
+                <div class="bg-gray-900 p-8 rounded-xl border border-gray-700 hover:border-blue-500 transition-colors text-center">
+                    <div class="text-5xl mb-4">🔁</div>
+                    <h3 class="text-2xl font-semibold mb-3 text-blue-300" data-i18n="featResumeTitle">Retomada Automática</h3>
+                    <p class="text-gray-400" data-i18n="featResumeDesc">Se o servidor reiniciar, as contas ativas voltam a farmar sozinhas.</p>
+                </div>
+                <div class="bg-gray-900 p-8 rounded-xl border border-gray-700 hover:border-blue-500 transition-colors text-center">
+                    <div class="text-5xl mb-4">✨</div>
+                    <h3 class="text-2xl font-semibold mb-3 text-blue-300" data-i18n="featPremiumTitle">Recursos Premium</h3>
+                    <p class="text-gray-400" data-i18n="featPremiumDesc">Aparência da Steam, título no jogo, mensagem automática, auto stop e farm de cartas.</p>
                 </div>
             </div>
         </div>
@@ -199,14 +222,14 @@
 
     <section id="pricing" class="py-24">
         <div class="container mx-auto px-4">
-            <h2 class="text-4xl font-bold text-center mb-4 tech-font">Planos <span class="text-blue-400">Simples</span> e Justos</h2>
-            <p class="text-gray-400 text-center mb-12 max-w-xl mx-auto">Escolha o plano ideal para você. Cancele quando quiser, sem multa.</p>
+            <h2 class="text-4xl font-bold text-center mb-4 tech-font" data-i18n="pricingTitle">Planos Simples e Justos</h2>
+            <p class="text-gray-400 text-center mb-12 max-w-xl mx-auto" data-i18n="pricingSubtitle">Escolha o plano ideal para você. Cancele quando quiser, sem multa.</p>
             <div id="plansContainer" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8 max-w-[1600px] mx-auto">
                 <!--PLANS_SSR-->
                 <noscript>
                     <div class="col-span-full text-center text-gray-400">
-                        Os planos (Gratuito, Basic, Plus, Premium, Ultimate e Platinum) vão de R$ 0 a R$ 480,00.
-                        <a href="/register" class="text-blue-400 underline">Crie sua conta grátis</a>.
+                        <span data-i18n="pricingNoscript">Os planos vão de R$ 0 a R$ 480,00.</span>
+                        <a href="/register" class="text-blue-400 underline" data-i18n="pricingFreeNote">Crie sua conta grátis</a>.
                     </div>
                 </noscript>
             </div>
@@ -215,102 +238,102 @@
 
     <section id="testimonials" class="bg-gray-800 py-24">
         <div class="container mx-auto px-4">
-            <h2 class="text-4xl font-bold text-center mb-4 tech-font">O Que Nossos <span class="text-blue-400">Usuários</span> Dizem</h2>
-            <p class="text-gray-400 text-center mb-12 max-w-xl mx-auto">Quem usa recomenda — e não é por acaso.</p>
+            <h2 class="text-4xl font-bold text-center mb-4 tech-font" data-i18n="testimonialsTitle">O Que Nossos Usuários Dizem</h2>
+            <p class="text-gray-400 text-center mb-12 max-w-xl mx-auto" data-i18n="testimonialsSubtitle">Quem usa recomenda — e não é por acaso.</p>
             <div class="grid md:grid-cols-3 gap-8">
                 <div class="bg-gray-900 p-6 rounded-xl border border-gray-700">
                     <div class="flex items-center gap-3 mb-4">
                         <div class="w-12 h-12 rounded-full bg-blue-600 flex items-center justify-center text-xl font-bold">D</div>
                         <div>
                             <p class="font-semibold">DarkSoul</p>
-                            <p class="text-xs text-gray-400">~400 horas boostadas</p>
+                            <p class="text-xs text-gray-400" data-i18n="testimonial1Hours">~400 horas boostadas</p>
                         </div>
                     </div>
-                    <p class="text-gray-300 text-sm leading-relaxed">"Muito bom! Deixei farmando CS2 enquanto dormia e acordei com +50 horas. Funciona mesmo de verdade, sem precisar deixar o PC ligado."</p>
+                    <p class="text-gray-300 text-sm leading-relaxed" data-i18n="testimonial1Text">"Muito bom! Deixei farmando CS2 enquanto dormia e acordei com +50 horas. Funciona mesmo de verdade, sem precisar deixar o PC ligado."</p>
                 </div>
                 <div class="bg-gray-900 p-6 rounded-xl border border-gray-700">
                     <div class="flex items-center gap-3 mb-4">
                         <div class="w-12 h-12 rounded-full bg-purple-600 flex items-center justify-center text-xl font-bold">L</div>
                         <div>
                             <p class="font-semibold">Luna_GG</p>
-                            <p class="text-xs text-gray-400">~200 horas boostadas</p>
+                            <p class="text-xs text-gray-400" data-i18n="testimonial2Hours">~200 horas boostadas</p>
                         </div>
                     </div>
-                    <p class="text-gray-300 text-sm leading-relaxed">"Desconfiei no começo mas o suporte no Discord me explicou tudo. Já estou no segundo mês e meu perfil ta lindo com +200 horas. Recomendo!"</p>
+                    <p class="text-gray-300 text-sm leading-relaxed" data-i18n="testimonial2Text">"Desconfiei no começo mas o suporte no Discord me explicou tudo. Já estou no segundo mês e meu perfil ta lindo com +200 horas. Recomendo!"</p>
                 </div>
                 <div class="bg-gray-900 p-6 rounded-xl border border-gray-700">
                     <div class="flex items-center gap-3 mb-4">
                         <div class="w-12 h-12 rounded-full bg-green-600 flex items-center justify-center text-xl font-bold">Z</div>
                         <div>
                             <p class="font-semibold">ZangadoBR</p>
-                            <p class="text-xs text-gray-400">~150 horas boostadas</p>
+                            <p class="text-xs text-gray-400" data-i18n="testimonial3Hours">~150 horas boostadas</p>
                         </div>
                     </div>
-                    <p class="text-gray-300 text-sm leading-relaxed">"Comprei o plano vitalício e não me arrependo. Já mandei pra 3 amigos. O painel é muito fácil de usar e a entrega por email (license key) foi instantânea."</p>
+                    <p class="text-gray-300 text-sm leading-relaxed" data-i18n="testimonial3Text">"Comprei o plano vitalício e não me arrependo. Já mandei pra 3 amigos. O painel é muito fácil de usar e a entrega por email (license key) foi instantânea."</p>
                 </div>
             </div>
         </div>
     </section>
 
     <section id="faq" class="container mx-auto px-4 py-24 max-w-3xl">
-        <h2 class="text-4xl font-bold text-center mb-4 tech-font">Perguntas Frequentes</h2>
-        <p class="text-gray-400 text-center mb-12 max-w-xl mx-auto">Tire suas dúvidas antes de começar</p>
+        <h2 class="text-4xl font-bold text-center mb-4 tech-font" data-i18n="faqTitle">Perguntas Frequentes</h2>
+        <p class="text-gray-400 text-center mb-12 max-w-xl mx-auto" data-i18n="faqSubtitle">Tire suas dúvidas antes de começar</p>
         <div class="space-y-4">
             <div class="bg-gray-800 rounded-lg p-6 border border-gray-700">
-                <h3 class="text-lg font-semibold text-white">Posso levar banimento (VAC)?</h3>
-                <p class="text-gray-300 pt-2">Não. Nosso serviço não interage com arquivos do jogo nem modifica a memória. Ele apenas simula a presença na Steam através de protocolos seguros. Milhares de horas já foram boostadas sem nenhum banimento.</p>
+                <h3 class="text-lg font-semibold text-white" data-i18n="faqQ1">Posso levar banimento (VAC)?</h3>
+                <p class="text-gray-300 pt-2" data-i18n="faqA1">Não. Nosso serviço não interage com arquivos do jogo nem modifica a memória. Ele apenas simula a presença na Steam através de protocolos seguros. Milhares de horas já foram boostadas sem nenhum banimento.</p>
             </div>
             <div class="bg-gray-800 rounded-lg p-6 border border-gray-700">
-                <h3 class="text-lg font-semibold text-white">Preciso deixar meu PC ligado?</h3>
-                <p class="text-gray-300 pt-2">Não! O boost roda 24/7 em nossos servidores na nuvem. Você pode desligar seu PC e continuar farmando. Basta adicionar sua conta e escolher os jogos.</p>
+                <h3 class="text-lg font-semibold text-white" data-i18n="faqQ2">Preciso deixar meu PC ligado?</h3>
+                <p class="text-gray-300 pt-2" data-i18n="faqA2">Não! O boost roda 24/7 em nossos servidores na nuvem. Você pode desligar seu PC e continuar farmando. Basta adicionar sua conta e escolher os jogos.</p>
             </div>
             <div class="bg-gray-800 rounded-lg p-6 border border-gray-700">
-                <h3 class="text-lg font-semibold text-white">Como funciona o boost de horas?</h3>
-                <p class="text-gray-300 pt-2">Nosso sistema se conecta à Steam usando suas credenciais e mantém sua conta jogando os títulos que você escolheu. As horas são contadas pela própria Steam como se você estivesse jogando normalmente.</p>
+                <h3 class="text-lg font-semibold text-white" data-i18n="faqQ3">Como funciona o boost de horas?</h3>
+                <p class="text-gray-300 pt-2" data-i18n="faqA3">Nosso sistema se conecta à Steam e mantém sua conta jogando os títulos que você escolheu. As horas são contadas pela própria Steam como se você estivesse jogando normalmente.</p>
             </div>
             <div class="bg-gray-800 rounded-lg p-6 border border-gray-700">
-                <h3 class="text-lg font-semibold text-white">Posso boostar vários jogos ao mesmo tempo?</h3>
-                <p class="text-gray-300 pt-2">Sim! No painel você pode selecionar até 32 jogos diferentes da sua biblioteca para rodar simultaneamente. As horas são acumuladas em todos eles.</p>
+                <h3 class="text-lg font-semibold text-white" data-i18n="faqQ4">Posso boostar vários jogos ao mesmo tempo?</h3>
+                <p class="text-gray-300 pt-2" data-i18n="faqA4">Sim! No painel você pode selecionar até 32 jogos diferentes da sua biblioteca para rodar simultaneamente. As horas são acumuladas em todos eles.</p>
             </div>
             <div class="bg-gray-800 rounded-lg p-6 border border-gray-700">
-                <h3 class="text-lg font-semibold text-white">Como funciona o Steam Guard / 2FA?</h3>
-                <p class="text-gray-300 pt-2">Ao adicionar sua conta, se o Steam Guard estiver ativo (recomendado), nosso sistema vai te pedir o código de verificação enviado ao seu email ou celular. Você tem até 5 minutos para inseri-lo. Após autenticado, o boost roda automaticamente.</p>
+                <h3 class="text-lg font-semibold text-white" data-i18n="faqQ5">Como funciona o Steam Guard / 2FA?</h3>
+                <p class="text-gray-300 pt-2" data-i18n="faqA5">Ao adicionar sua conta, se o Steam Guard estiver ativo (recomendado), nosso sistema vai te pedir o código de verificação enviado ao seu email ou celular. Você tem até 5 minutos para inseri-lo. Após autenticado, o boost roda automaticamente.</p>
             </div>
             <div class="bg-gray-800 rounded-lg p-6 border border-gray-700">
-                <h3 class="text-lg font-semibold text-white">Quanto tempo leva para as horas aparecerem?</h3>
-                <p class="text-gray-300 pt-2">O perfil Steam atualiza as horas de jogo algumas horas após a sessão ser encerrada. Normalmente as horas aparecem no seu perfil em até 24 horas após o boost ser concluído.</p>
+                <h3 class="text-lg font-semibold text-white" data-i18n="faqQ6">Quanto tempo leva para as horas aparecerem?</h3>
+                <p class="text-gray-300 pt-2" data-i18n="faqA6">O perfil Steam atualiza as horas de jogo algumas horas após a sessão ser encerrada. Normalmente as horas aparecem no seu perfil em até 24 horas após o boost ser concluído.</p>
             </div>
             <div class="bg-gray-800 rounded-lg p-6 border border-gray-700">
-                <h3 class="text-lg font-semibold text-white">Quais formas de pagamento?</h3>
-                <p class="text-gray-300 pt-2">Aceitamos PIX, cartão de crédito e boleto via Mercado Pago. Tudo processado de forma segura e instantânea.</p>
+                <h3 class="text-lg font-semibold text-white" data-i18n="faqQ7">Quais formas de pagamento?</h3>
+                <p class="text-gray-300 pt-2" data-i18n="faqA7">Aceitamos PIX, cartão de crédito e boleto via Mercado Pago. Tudo processado de forma segura e instantânea.</p>
             </div>
         </div>
     </section>
 
     <section class="gradient-bg py-20 text-center">
         <div class="container mx-auto px-4">
-            <h2 class="text-4xl font-bold mb-4 tech-font">Pronto para <span class="text-blue-300">Turbinar</span> seu Perfil?</h2>
-            <p class="text-xl text-gray-300 mb-8 max-w-2xl mx-auto">
+            <h2 class="text-4xl font-bold mb-4 tech-font"><span data-i18n="ctaTitle">Pronto para</span> <span class="text-blue-300" data-i18n="ctaHighlight">Turbinar</span> <span data-i18n="ctaHighlightPt">seu Perfil?</span></h2>
+            <p class="text-xl text-gray-300 mb-8 max-w-2xl mx-auto" data-i18n="ctaSubtitle">
                 Crie sua conta grátis agora e ganhe 50 horas de boost. Sem compromisso, sem cartão de crédito.
             </p>
-            <a href="/register" class="inline-block bg-blue-600 px-12 py-4 rounded-md text-xl font-bold hover:bg-blue-700 transition-colors shadow-lg shadow-blue-900/50">
+            <a href="/register" class="inline-block bg-blue-600 px-12 py-4 rounded-md text-xl font-bold hover:bg-blue-700 transition-colors shadow-lg shadow-blue-900/50" data-i18n="startFree">
                 Começar de Graça
             </a>
-            <p class="text-gray-500 text-sm mt-4">Não precisa de cartão de crédito • cancela quando quiser</p>
+            <p class="text-gray-500 text-sm mt-4" data-i18n="ctaNoCredit">Não precisa de cartão de crédito • cancela quando quiser</p>
         </div>
     </section>
 
     <footer class="bg-gray-950 py-12 border-t border-gray-900">
         <div class="container mx-auto px-4 text-center text-gray-500 text-sm">
-            <p>&copy; 2026 STF Boost. Todos os direitos reservados.</p>
-            <p class="mt-2">Não afiliado à Valve Corporation.</p>
+            <p data-i18n="footerRights">&copy; 2026 STF Boost. Todos os direitos reservados.</p>
+            <p class="mt-2" data-i18n="footerNotAffiliated">Não afiliado à Valve Corporation.</p>
             <div class="flex justify-center gap-6 mt-4 flex-wrap">
-                <a href="/artigos" class="hover:text-white transition-colors">Artigos</a>
-                <a href="/guia" class="hover:text-white transition-colors">Guia de Uso</a>
-                <a href="/terms" class="hover:text-white transition-colors">Termos de Serviço</a>
-                <a href="/privacidade" class="hover:text-white transition-colors">Privacidade</a>
-                <a href="https://discord.gg/Qywvw3MUg8" target="_blank" rel="noopener" class="hover:text-white transition-colors">Suporte</a>
-                <a href="#faq" class="hover:text-white transition-colors">FAQ</a>
+                <a href="/artigos" class="hover:text-white transition-colors" data-i18n="footerArticles">Artigos</a>
+                <a href="/guia" class="hover:text-white transition-colors" data-i18n="footerGuide">Guia de Uso</a>
+                <a href="/terms" class="hover:text-white transition-colors" data-i18n="footerTerms">Termos de Serviço</a>
+                <a href="/privacidade" class="hover:text-white transition-colors" data-i18n="footerPrivacy">Privacidade</a>
+                <a href="https://discord.gg/Qywvw3MUg8" target="_blank" rel="noopener" class="hover:text-white transition-colors" data-i18n="footerSupport">Suporte</a>
+                <a href="#faq" class="hover:text-white transition-colors" data-i18n="navFaq">FAQ</a>
             </div>
         </div>
     </footer>
@@ -327,11 +350,29 @@
         }
 
         document.addEventListener('DOMContentLoaded', () => {
+            const t = (key) => window.STF_I18N.t(key);
+            const languageSelect = document.getElementById('languageSelect');
+            window.STF_I18N.init();
+            if (languageSelect) {
+                languageSelect.addEventListener('change', () => {
+                    const next = languageSelect.value === 'en' ? 'en' : 'pt-BR';
+                    window.STF_I18N.setLocale(next, true);
+                    document.cookie = `stf.locale=${next}; path=/; max-age=31536000; samesite=lax`;
+                    // Recarrega para servir a página já no idioma certo (SSR + planos).
+                    setTimeout(() => window.location.reload(), 50);
+                });
+            }
+            document.addEventListener('stf:languagechange', () => window.STF_I18N.apply());
+            const planNameKeys = {
+                free: 'planFree', basic: 'planBasic', plus: 'planPlus', premium: 'planPremium',
+                ultimate: 'planUltimate', lifetime: 'planLifetime', halloween: 'planHalloween',
+                christmas: 'planChristmas', newyear: 'planNewYear', custom: 'planCustom'
+            };
             const authButtons = document.getElementById('header-auth-buttons');
             if (authButtons) {
                 fetch('/api/auth-status').then(res => res.json()).then(data => {
                     if (data.loggedIn) {
-                        authButtons.innerHTML = `<a href="/dashboard" class="text-sm bg-blue-600 px-4 py-2 rounded-md hover:bg-blue-700 transition-colors font-bold shadow-lg shadow-blue-900/50">Painel de Controle</a>`;
+                        authButtons.innerHTML = `<a href="/dashboard" class="text-sm bg-blue-600 px-4 py-2 rounded-md hover:bg-blue-700 transition-colors font-bold shadow-lg shadow-blue-900/50">${escapeHtml(t('authDashboard'))}</a>`;
                     }
                 }).catch(console.error);
             }
@@ -351,15 +392,15 @@
                         let titleColor = 'text-white';
                         const safeId = escapeHtml(p.id);
                         
-                        if (p.style === 'fire') { 
-                            highlightClass = 'premium-highlight bg-gray-800 relative transform transition-transform'; 
-                            badge = '<span class="absolute -top-3 left-1/2 -translate-x-1/2 bg-gradient-to-r from-orange-500 to-red-600 text-white text-xs font-bold px-3 py-1 rounded-full tracking-wider uppercase">Mais Popular</span>'; 
-                            titleColor = 'text-orange-400'; 
+                        if (p.style === 'fire') {
+                            highlightClass = 'premium-highlight bg-gray-800 relative transform transition-transform';
+                            badge = `<span class="absolute -top-3 left-1/2 -translate-x-1/2 bg-gradient-to-r from-orange-500 to-red-600 text-white text-xs font-bold px-3 py-1 rounded-full tracking-wider uppercase">${escapeHtml(t('popularBadge'))}</span>`;
+                            titleColor = 'text-orange-400';
                         }
-                        else if (p.style === 'cosmic') { 
-                            highlightClass = 'lifetime-highlight bg-gray-800 relative transform transition-transform'; 
-                            badge = '<span class="absolute -top-3 left-1/2 -translate-x-1/2 bg-gradient-to-r from-purple-600 to-indigo-600 text-white text-xs font-bold px-3 py-1 rounded-full tracking-wider uppercase">Vitalício</span>'; 
-                            titleColor = 'text-purple-400'; 
+                        else if (p.style === 'cosmic') {
+                            highlightClass = 'lifetime-highlight bg-gray-800 relative transform transition-transform';
+                            badge = `<span class="absolute -top-3 left-1/2 -translate-x-1/2 bg-gradient-to-r from-purple-600 to-indigo-600 text-white text-xs font-bold px-3 py-1 rounded-full tracking-wider uppercase">${escapeHtml(t('lifetimeBadge'))}</span>`;
+                            titleColor = 'text-purple-400';
                         }
                         else if (p.style === 'halloween') { 
                             highlightClass = 'halloween-highlight bg-gray-800 relative'; 
@@ -375,26 +416,27 @@
                         }
 
                         const planPrice = (typeof p.price === 'number' && isFinite(p.price)) ? p.price : 0;
-                        const priceDisplay = planPrice === 0 ? 'Grátis' : `R$ ${planPrice.toFixed(2).replace('.',',')}`;
-                        const periodDisplay = planPrice === 0 ? '' : (p.days > 0 ? '/mês' : '<span class="text-xs align-top">único</span>');
-                        
-                        const buttonText = planPrice === 0 ? 'Criar Conta Grátis' : (p.days === 0 ? 'Comprar Vitalício' : 'Assinar Agora');
+                        const isEn = window.STF_I18N.getLocale() === 'en';
+                        const priceDisplay = planPrice === 0 ? t('planFree') : `R$ ${planPrice.toFixed(2).replace('.',',')}`;
+                        const periodDisplay = planPrice === 0 ? '' : (p.days > 0 ? t('planPeriodMonth') : `<span class="text-xs align-top">${escapeHtml(t('planPeriodOnce'))}</span>`);
+                        const buttonText = planPrice === 0 ? t('planCtaFree') : (p.days === 0 ? t('planCtaLifetime') : t('planCtaSubscribe'));
                         const buttonLink = planPrice === 0 ? '/register' : `/checkout?plan=${safeId}`;
                         const buttonClass = planPrice === 0 ? 
                             "bg-gray-700 hover:bg-gray-600 text-gray-200" : 
                             "bg-blue-600 hover:bg-blue-700 text-white shadow-lg shadow-blue-900/30";
 
                         let featuresHtml = '';
-                        if (Array.isArray(p.features)) {
-                            p.features.forEach(f => { 
-                                featuresHtml += `<li class="flex items-start gap-3 text-sm text-gray-300"><span class="text-green-400 mt-0.5 font-bold">✓</span> ${escapeHtml(f)}</li>`; 
+                        const features = (isEn && Array.isArray(p.featuresEn)) ? p.featuresEn : p.features;
+                        if (Array.isArray(features)) {
+                            features.forEach(f => {
+                                featuresHtml += `<li class="flex items-start gap-3 text-sm text-gray-300"><span class="text-green-400 mt-0.5 font-bold">✓</span> ${escapeHtml(f)}</li>`;
                             });
                         }
 
                         const cardHtml = `
                             <div class="${highlightClass} p-6 rounded-xl flex flex-col h-full relative">
                                 ${badge}
-                                <h3 class="text-2xl font-bold text-center mb-2 ${titleColor} tech-font mt-2">${escapeHtml(p.name)}</h3>
+                                <h3 class="text-2xl font-bold text-center mb-2 ${titleColor} tech-font mt-2">${escapeHtml(t(planNameKeys[p.id] || 'planBasic'))}</h3>
                                 <div class="text-center my-6">
                                     <span class="text-4xl font-bold text-white">${priceDisplay}</span>
                                     <span class="text-gray-400 font-medium">${periodDisplay}</span>
@@ -414,8 +456,8 @@
                     if (customPlan) {
                         const customHtml = `
                             <div class="bg-gray-900 border-2 border-dashed border-gray-700 p-6 rounded-xl flex flex-col h-full hover:border-cyan-500 transition-colors group">
-                                <h3 class="text-2xl font-bold text-center mb-2 text-white tech-font mt-2 group-hover:text-cyan-400 transition-colors">Personalizado</h3>
-                                <p class="text-center text-xs text-gray-400 mb-6">Configure do seu jeito</p>
+                                <h3 class="text-2xl font-bold text-center mb-2 text-white tech-font mt-2 group-hover:text-cyan-400 transition-colors">${escapeHtml(t('planCustom'))}</h3>
+                                <p class="text-center text-xs text-gray-400 mb-6">${escapeHtml(t('customConfigure'))}</p>
                                 
                                 <div class="text-center mb-6">
                                     <span class="text-4xl font-bold text-cyan-400" id="customPriceDisplay">R$ --</span>
@@ -423,21 +465,21 @@
                                 
                                 <div class="space-y-6 mb-8 flex-grow">
                                     <div>
-                                        <div class="custom-label"><span>Dias</span><span id="daysVal" class="custom-val text-cyan-400">30</span></div>
+                                        <div class="custom-label"><span>${escapeHtml(t('customDays'))}</span><span id="daysVal" class="custom-val text-cyan-400">30</span></div>
                                         <input type="range" id="daysRange" min="30" max="365" step="1" value="30" class="custom-plan-slider">
                                     </div>
                                     <div>
-                                        <div class="custom-label"><span>Contas</span><span id="accountsVal" class="custom-val text-cyan-400">1</span></div>
+                                        <div class="custom-label"><span>${escapeHtml(t('customAccounts'))}</span><span id="accountsVal" class="custom-val text-cyan-400">1</span></div>
                                         <input type="range" id="accountsRange" min="1" max="50" step="1" value="1" class="custom-plan-slider">
                                     </div>
                                     <div>
-                                        <div class="custom-label"><span>Jogos</span><span id="gamesVal" class="custom-val text-cyan-400">10</span></div>
+                                        <div class="custom-label"><span>${escapeHtml(t('customGames'))}</span><span id="gamesVal" class="custom-val text-cyan-400">10</span></div>
                                         <input type="range" id="gamesRange" min="1" max="32" step="1" value="10" class="custom-plan-slider">
                                     </div>
                                 </div>
                                 
                                 <a id="customBuyButton" href="#" class="mt-auto w-full block text-center py-3 rounded-lg font-bold bg-cyan-900 text-cyan-100 hover:bg-cyan-600 hover:text-white transition-all">
-                                    Calcular e Comprar
+                                    ${escapeHtml(t('customBuy'))}
                                 </a>
                             </div>
                         `;
@@ -446,7 +488,7 @@
                     }
                 })
                 .catch(err => {
-                    plansContainer.innerHTML = '<div class="col-span-full text-center text-red-400">Erro ao carregar planos. Tente atualizar a página.</div>';
+                    plansContainer.innerHTML = `<div class="col-span-full text-center text-red-400">${escapeHtml(t('errorLoadPlans'))}</div>`;
                     console.error(err);
                 });
 

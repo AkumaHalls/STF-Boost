@@ -81,21 +81,60 @@ test('plano Premium libera aparência e ocultar atividade', async () => {
     assert.equal(acc.settings.customInGameTitle, 'STF Boost');
 });
 
-test('escada de benefícios renomeia sinônimos e preserva personalizações', () => {
+test('escada de benefícios é fiel aos gates e limpa itens antigos', () => {
     const decorator = mod.decoratePlanLadderFeatures;
     assert.equal(typeof decorator, 'function');
 
-    const basic = decorator({ id: 'basic', features: ['30 Dias de Acesso', 'Reconexão Automática'] });
-    assert.deepEqual(basic.features, ['30 Dias de Acesso', 'Reinício Automático', 'Auto Stop']);
+    const basicFresh = decorator({ id: 'basic', games: 6, features: [] });
+    assert.deepEqual(basicFresh.features, [
+        '30 dias de acesso',
+        '2 contas Steam',
+        '6 jogos simultâneos',
+        'Conexão por QR Code, login e 2FA',
+        'Token de sessão criptografado (sem guardar senha)',
+        'Retomada automática após reinício do servidor',
+        'Pausa ao jogar e retoma quando você fechar o jogo',
+        'Parada automática após X horas farmadas'
+    ]);
+    assert.equal(basicFresh.games, 6);
+
+    const basic = decorator({ id: 'basic', games: 6, features: ['30 Dias de Acesso', 'Reconexão Automática'] });
+    assert.deepEqual(basic.features, [
+        '30 dias de acesso',
+        'Pausa ao jogar e retoma quando você fechar o jogo',
+        '2 contas Steam',
+        '6 jogos simultâneos',
+        'Conexão por QR Code, login e 2FA',
+        'Token de sessão criptografado (sem guardar senha)',
+        'Retomada automática após reinício do servidor',
+        'Parada automática após X horas farmadas'
+    ]);
+    assert.equal(basic.games, 6);
+
+    const ultimate = decorator({ id: 'ultimate', games: 33, features: ['Todos os Benefícios', 'Suporte VIP', 'Slots Dedicados'] });
+    assert.equal(ultimate.games, 32);
+    assert.ok(ultimate.features.includes('Tudo do plano Premium'));
+    assert.ok(ultimate.features.includes('32 jogos simultâneos (máximo da Steam)'));
+    assert.ok(!ultimate.features.includes('Slots Dedicados'));
+    assert.ok(!ultimate.features.includes('Suporte VIP'));
 
     const plus = decorator({ id: 'plus', features: ['Bônus personalizado', 'Auto-Aceitar Amigos'] });
     assert.ok(plus.features.includes('Bônus personalizado'));
-    assert.ok(plus.features.includes('Aceitar Amigos Automaticamente'));
-    assert.ok(plus.features.includes('Farm de Cartas'));
+    assert.ok(plus.features.includes('Aceitar amigos automaticamente'));
+    assert.ok(plus.features.includes('Farm de cartas com até 32 jogos'));
 
-    const premium = decorator({ id: 'premium', features: ['Ocultar Atividade'] });
-    assert.deepEqual(premium.features, ['Ocultar Atividade', 'Aparência Personalizada', 'Título no Jogo', 'Mensagem Automática']);
+    const premium = decorator({ id: 'premium', features: ['Aparecer Offline'] });
+    assert.ok(premium.features.includes('Status da Steam: Online, Ausente ou Invisível'));
+    assert.ok(premium.features.includes('Ocultar atividade recente (preenche os 3 últimos jogos)'));
 
     const free = decorator({ id: 'free', features: ['Sem benefícios pagos'] });
-    assert.deepEqual(free.features, ['Sem benefícios pagos']);
+    assert.deepEqual(free.features, [
+        'Sem benefícios pagos',
+        '50 horas renováveis',
+        '1 conta Steam',
+        '1 jogo por vez',
+        'Conexão por QR Code, login e 2FA',
+        'Token de sessão criptografado (sem guardar senha)',
+        'Retomada automática após reinício do servidor'
+    ]);
 });

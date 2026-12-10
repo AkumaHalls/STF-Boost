@@ -144,7 +144,223 @@ const CUSTOM_PRICING_BRL = { BASE: 5.00, DAY: 0.10, ACCOUNT: 2.00, GAME: 0.10 };
 const CUSTOM_PRICING_USD = { BASE: 2.00, DAY: 0.05, ACCOUNT: 1.00, GAME: 0.05 };
 
 const PLAN_LEVELS = { 'free': 0, 'basic': 1, 'plus': 2, 'premium': 3, 'ultimate': 4, 'lifetime': 5, 'halloween': 3, 'christmas': 4, 'newyear': 4, 'custom': 1 };
-let PLAN_LIMITS = { 'free': { accounts: 1, games: 1 }, 'basic': { accounts: 2, games: 6 }, 'plus': { accounts: 4, games: 12 }, 'premium': { accounts: 6, games: 24 }, 'ultimate': { accounts: 10, games: 33 }, 'lifetime': { accounts: 10, games: 33 }, 'custom': { accounts: 1, games: 10 } };
+// Limite prático da Steam para jogos "em uso" ao mesmo tempo.
+const STEAM_MAX_GAMES = 32;
+let PLAN_LIMITS = {
+    'free': { accounts: 1, games: 1 },
+    'basic': { accounts: 2, games: 6 },
+    'plus': { accounts: 4, games: 12 },
+    'premium': { accounts: 6, games: 24 },
+    'ultimate': { accounts: 10, games: STEAM_MAX_GAMES },
+    'lifetime': { accounts: 10, games: STEAM_MAX_GAMES },
+    'halloween': { accounts: 8, games: STEAM_MAX_GAMES },
+    'christmas': { accounts: 10, games: STEAM_MAX_GAMES },
+    'newyear': { accounts: 10, games: STEAM_MAX_GAMES },
+    'custom': { accounts: 1, games: 10 }
+};
+
+// Matriz única de benefícios. Deve refletir exatamente o que os gates de
+// settings e o worker liberam. O preço/limite continua vindo do plano.
+const PLAN_BENEFIT_LADDER = {
+    free: {
+        pt: [
+            '50 horas renováveis',
+            '1 conta Steam',
+            '1 jogo por vez',
+            'Conexão por QR Code, login e 2FA',
+            'Token de sessão criptografado (sem guardar senha)',
+            'Retomada automática após reinício do servidor'
+        ],
+        en: [
+            '50 renewable hours',
+            '1 Steam account',
+            '1 game at a time',
+            'QR Code, login and 2FA connection',
+            'Encrypted session token (password not stored)',
+            'Automatic resume after server restart'
+        ]
+    },
+    basic: {
+        pt: [
+            '30 dias de acesso',
+            '2 contas Steam',
+            '6 jogos simultâneos',
+            'Conexão por QR Code, login e 2FA',
+            'Token de sessão criptografado (sem guardar senha)',
+            'Retomada automática após reinício do servidor',
+            'Pausa ao jogar e retoma quando você fechar o jogo',
+            'Parada automática após X horas farmadas'
+        ],
+        en: [
+            '30 days of access',
+            '2 Steam accounts',
+            '6 simultaneous games',
+            'QR Code, login and 2FA connection',
+            'Encrypted session token (password not stored)',
+            'Automatic resume after server restart',
+            'Pauses when you play and resumes when you close the game',
+            'Auto stop after X boosted hours'
+        ]
+    },
+    plus: {
+        pt: [
+            '30 dias de acesso',
+            '4 contas Steam',
+            '12 jogos simultâneos',
+            'Tudo do plano Basic',
+            'Aceitar amigos automaticamente',
+            'Farm de cartas com até 32 jogos',
+            'Retomar farm normal quando as cartas acabarem'
+        ],
+        en: [
+            '30 days of access',
+            '4 Steam accounts',
+            '12 simultaneous games',
+            'Everything in Basic',
+            'Automatically accept friend requests',
+            'Card farmer across up to 32 games',
+            'Resume normal boosting when cards are done'
+        ]
+    },
+    premium: {
+        pt: [
+            '30 dias de acesso',
+            '6 contas Steam',
+            '24 jogos simultâneos',
+            'Tudo do plano Plus',
+            'Título personalizado no jogo',
+            'Mensagem automática de ausência',
+            'Status da Steam: Online, Ausente ou Invisível',
+            'Modo Steam: Normal, Big Picture, Celular ou Web',
+            'Ocultar atividade recente (preenche os 3 últimos jogos)'
+        ],
+        en: [
+            '30 days of access',
+            '6 Steam accounts',
+            '24 simultaneous games',
+            'Everything in Plus',
+            'Custom in-game title',
+            'Custom away auto-reply',
+            'Steam status: Online, Away or Invisible',
+            'Steam mode: Normal, Big Picture, Mobile or Web',
+            'Hide recent activity (fills the 3 latest game slots)'
+        ]
+    },
+    ultimate: {
+        pt: [
+            '30 dias de acesso',
+            '10 contas Steam',
+            '32 jogos simultâneos (máximo da Steam)',
+            'Tudo do plano Premium'
+        ],
+        en: [
+            '30 days of access',
+            '10 Steam accounts',
+            '32 simultaneous games (Steam maximum)',
+            'Everything in Premium'
+        ]
+    },
+    lifetime: {
+        pt: [
+            'Acesso vitalício',
+            '10 contas Steam',
+            '32 jogos simultâneos (máximo da Steam)',
+            'Tudo do plano Premium'
+        ],
+        en: [
+            'Lifetime access',
+            '10 Steam accounts',
+            '32 simultaneous games (Steam maximum)',
+            'Everything in Premium'
+        ]
+    },
+    halloween: {
+        pt: [
+            '45 dias de acesso',
+            '8 contas Steam',
+            '32 jogos simultâneos',
+            'Tudo do plano Premium'
+        ],
+        en: [
+            '45 days of access',
+            '8 Steam accounts',
+            '32 simultaneous games',
+            'Everything in Premium'
+        ]
+    },
+    christmas: {
+        pt: [
+            '365 dias de acesso',
+            '10 contas Steam',
+            '32 jogos simultâneos',
+            'Tudo do plano Premium'
+        ],
+        en: [
+            '365 days of access',
+            '10 Steam accounts',
+            '32 simultaneous games',
+            'Everything in Premium'
+        ]
+    },
+    newyear: {
+        pt: [
+            '30 dias de acesso',
+            '10 contas Steam',
+            '32 jogos simultâneos',
+            'Tudo do plano Premium'
+        ],
+        en: [
+            '30 days of access',
+            '10 Steam accounts',
+            '32 simultaneous games',
+            'Everything in Premium'
+        ]
+    },
+    custom: {
+        pt: [
+            'Duração configurável',
+            'Contas configuráveis',
+            'Jogos configuráveis',
+            'Tudo do plano Basic'
+        ],
+        en: [
+            'Configurable duration',
+            'Configurable accounts',
+            'Configurable games',
+            'Everything in Basic'
+        ]
+    }
+};
+
+// Sinônimos/entries antigas que não descrevem mais o comportamento real.
+const PLAN_FEATURE_SYNONYMS = {
+    'Reconexão Automática': 'Pausa ao jogar e retoma quando você fechar o jogo',
+    'Auto-Aceitar Amigos': 'Aceitar amigos automaticamente',
+    'Aparecer Offline': 'Status da Steam: Online, Ausente ou Invisível',
+    'Título Personalizado': 'Título personalizado no jogo',
+    'Mensagem Ausente': 'Mensagem automática de ausência',
+    'Todos os Benefícios': 'Tudo do plano anterior',
+    'Todas as Funcionalidades': 'Tudo do plano anterior',
+    '50 Horas Renováveis': '50 horas renováveis',
+    '1 Conta Steam': '1 conta Steam',
+    '1 Jogo Simultâneo': '1 jogo por vez',
+    '30 Dias de Acesso': '30 dias de acesso',
+    '45 Dias de Acesso': '45 dias de acesso',
+    '365 Dias de Acesso': '365 dias de acesso',
+    '2 Contas Steam': '2 contas Steam',
+    '4 Contas Steam': '4 contas Steam',
+    '6 Contas Steam': '6 contas Steam',
+    '8 Contas Steam': '8 contas Steam',
+    '10 Contas Steam': '10 contas Steam',
+    '6 Jogos Simultâneos': '6 jogos simultâneos',
+    '12 Jogos Simultâneos': '12 jogos simultâneos',
+    '24 Jogos Simultâneos': '24 jogos simultâneos',
+    '32 Jogos Simultâneos': '32 jogos simultâneos',
+    'Slots Dedicados': '',
+    'Suporte VIP': '',
+    'Suporte 2FA': '',
+    'Prioridade na Fila': ''
+};
 let GLOBAL_PLANS = {}; 
 const hasPlan = (id) => typeof id === 'string' && Object.prototype.hasOwnProperty.call(GLOBAL_PLANS, id); 
 
@@ -264,9 +480,30 @@ function getCountryFromRequest(req) {
     return getIpAndCountry(req).country;
 }
 
-function getUserLimits(user) { 
-    if (user.customLimits && typeof user.customLimits.accounts === 'number') { return user.customLimits; } 
-    return hasPlan(user.plan) ? GLOBAL_PLANS[user.plan] : ({ ...(PLAN_LIMITS['free'] || { accounts: 1, games: 1 }) }); 
+// Idioma inicial pela localização (GeoIP). O usuário pode sobrescrever via
+// query `?lang=` ou cookie `stf.locale` (usado pelo seletor da interface).
+function normalizeLocale(value) {
+    const v = String(value || '').toLowerCase();
+    if (v === 'pt' || v === 'pt-br' || v === 'pt_br') return 'pt-BR';
+    if (v === 'en' || v === 'en-us' || v === 'en_us') return 'en';
+    return null;
+}
+function getLocaleFromRequest(req) {
+    const forced = normalizeLocale(req.query && req.query.lang);
+    if (forced) return forced;
+    const cookies = String((req.headers && req.headers.cookie) || '');
+    const match = cookies.match(/(?:^|; )stf\.locale=(pt-BR|en)/);
+    if (match) return match[1];
+    return getIpAndCountry(req).country === 'BR' ? 'pt-BR' : 'en';
+}
+
+function getUserLimits(user) {
+    const limits = (user && user.customLimits && typeof user.customLimits.accounts === 'number')
+        ? user.customLimits
+        : (hasPlan(user.plan) ? GLOBAL_PLANS[user.plan] : ({ ...(PLAN_LIMITS['free'] || { accounts: 1, games: 1 }) }));
+    if (!limits || typeof limits !== 'object') return { accounts: 1, games: 1 };
+    // A Steam não conta mais de 32 jogos como "em uso" ao mesmo tempo.
+    return { ...limits, games: Math.min(Number(limits.games) || 0, STEAM_MAX_GAMES) };
 }
 
 // Rebaixa/limpa settings premium (gated) conforme o nível do usuário dono.
@@ -1207,18 +1444,23 @@ async function connectToDB() {
     } catch (e) { console.error("[DB] Erro fatal:", e); process.exit(1); } 
 }
 
+function defaultPlanFeatures(id) {
+    const ladder = PLAN_BENEFIT_LADDER[id];
+    return ladder ? [...ladder.pt] : [];
+}
+
 async function initializePlans() {
     const defaultPlans = [
-        { id: 'free', name: 'Gratuito', price: 0, price_usd: 0, days: 0, accounts: 1, games: 1, style: 'none', active: true, features: ['50 Horas Renováveis', '1 Conta Steam', '1 Jogo Simultâneo', 'Suporte Básico'] },
-        { id: 'basic', name: 'Basic', price: 7.90, price_usd: 3.99, days: 30, accounts: 2, games: 6, style: 'none', active: true, features: ['30 Dias de Acesso', '2 Contas Steam', '6 Jogos Simultâneos', 'Reinício Automático', 'Auto Stop', 'Suporte 2FA'] },
-        { id: 'plus', name: 'Plus', price: 15.90, price_usd: 6.99, days: 30, accounts: 4, games: 12, style: 'none', active: true, features: ['30 Dias de Acesso', '4 Contas Steam', '12 Jogos Simultâneos', 'Aceitar Amigos Automaticamente', 'Farm de Cartas', 'Prioridade na Fila'] },
-        { id: 'premium', name: 'Premium', price: 27.90, price_usd: 9.99, days: 30, accounts: 6, games: 24, style: 'fire', active: true, features: ['30 Dias de Acesso', '6 Contas Steam', '24 Jogos Simultâneos', 'Aparência Personalizada', 'Título no Jogo', 'Mensagem Automática', 'Ocultar Atividade'] },
-        { id: 'ultimate', name: 'Ultimate', price: 54.90, price_usd: 14.99, days: 30, accounts: 10, games: 33, style: 'none', active: true, features: ['30 Dias de Acesso', '10 Contas Steam', '33 Jogos (Máx)', 'Todos os Benefícios', 'Suporte VIP', 'Slots Dedicados'] },
-        { id: 'lifetime', name: 'Vitalício', price: 249.90, price_usd: 49.99, days: 0, accounts: 10, games: 33, style: 'cosmic', active: true, features: ['Acesso Vitalício', '10 Contas Steam', '33 Jogos (Máx)', 'Status Cósmico no Painel', 'Todas as Funcionalidades'] },
-        { id: 'halloween', name: 'Halloween', price: 19.90, price_usd: 7.99, days: 45, accounts: 8, games: 33, style: 'halloween', active: true, features: ['45 Dias (Promo)', '8 Contas', '33 Jogos'] },
-        { id: 'christmas', name: 'Natal', price: 89.90, price_usd: 29.99, days: 365, accounts: 10, games: 33, style: 'christmas', active: true, features: ['1 Ano de Acesso', '10 Contas', '33 Jogos'] },
-        { id: 'newyear', name: 'Ano Novo', price: 12.90, price_usd: 5.99, days: 30, accounts: 10, games: 33, style: 'newyear', active: true, features: ['30 Dias', '10 Contas', '33 Jogos'] },
-        { id: 'custom', name: 'Personalizado', price: 15.00, price_usd: 5.00, days: 30, accounts: 1, games: 10, style: 'none', active: true, features: ['Configuração Flexível'] }
+        { id: 'free', name: 'Gratuito', price: 0, price_usd: 0, days: 0, accounts: 1, games: 1, style: 'none', active: true, features: defaultPlanFeatures('free') },
+        { id: 'basic', name: 'Basic', price: 7.90, price_usd: 3.99, days: 30, accounts: 2, games: 6, style: 'none', active: true, features: defaultPlanFeatures('basic') },
+        { id: 'plus', name: 'Plus', price: 15.90, price_usd: 6.99, days: 30, accounts: 4, games: 12, style: 'none', active: true, features: defaultPlanFeatures('plus') },
+        { id: 'premium', name: 'Premium', price: 27.90, price_usd: 9.99, days: 30, accounts: 6, games: 24, style: 'fire', active: true, features: defaultPlanFeatures('premium') },
+        { id: 'ultimate', name: 'Ultimate', price: 54.90, price_usd: 14.99, days: 30, accounts: 10, games: STEAM_MAX_GAMES, style: 'none', active: true, features: defaultPlanFeatures('ultimate') },
+        { id: 'lifetime', name: 'Vitalício', price: 249.90, price_usd: 49.99, days: 0, accounts: 10, games: STEAM_MAX_GAMES, style: 'cosmic', active: true, features: defaultPlanFeatures('lifetime') },
+        { id: 'halloween', name: 'Halloween', price: 19.90, price_usd: 7.99, days: 45, accounts: 8, games: STEAM_MAX_GAMES, style: 'halloween', active: true, features: defaultPlanFeatures('halloween') },
+        { id: 'christmas', name: 'Natal', price: 89.90, price_usd: 29.99, days: 365, accounts: 10, games: STEAM_MAX_GAMES, style: 'christmas', active: true, features: defaultPlanFeatures('christmas') },
+        { id: 'newyear', name: 'Ano Novo', price: 12.90, price_usd: 5.99, days: 30, accounts: 10, games: STEAM_MAX_GAMES, style: 'newyear', active: true, features: defaultPlanFeatures('newyear') },
+        { id: 'custom', name: 'Personalizado', price: 15.00, price_usd: 5.00, days: 30, accounts: 1, games: 10, style: 'none', active: true, features: defaultPlanFeatures('custom') }
     ];
     for (const plan of defaultPlans) {
         await plansCollection.updateOne({ id: plan.id }, { $setOnInsert: plan }, { upsert: true });
@@ -1226,37 +1468,32 @@ async function initializePlans() {
     await refreshPlansCache();
 }
 
-// Escada de benefícios exibida na home/API. Substitui apenas nomes antigos
-// equivalentes e acrescenta o que falta por plano, sem descartar personalizações
-// feitas no painel admin.
-const PLAN_LADDER_FEATURES = {
-    basic: ['Reinício Automático', 'Auto Stop'],
-    plus: ['Aceitar Amigos Automaticamente', 'Farm de Cartas'],
-    premium: ['Aparência Personalizada', 'Título no Jogo', 'Mensagem Automática', 'Ocultar Atividade'],
-    halloween: ['Benefícios Premium'],
-    christmas: ['Todos os Benefícios'],
-    newyear: ['Todos os Benefícios'],
-};
-const PLAN_FEATURE_SYNONYMS = {
-    'Reconexão Automática': 'Reinício Automático',
-    'Auto-Aceitar Amigos': 'Aceitar Amigos Automaticamente',
-    'Aparecer Offline': 'Aparência Personalizada',
-    'Título Personalizado': 'Título no Jogo',
-    'Mensagem Ausente': 'Mensagem Automática',
-};
+// Normaliza benefícios de planos já existentes no banco: aplica sinônimos,
+// remove itens que não existem mais e garante os benefícios reais do plano.
+// Também entrega a versão em inglês para a home/API.
 function decoratePlanLadderFeatures(p) {
     if (!p || typeof p.id !== 'string') return p;
-    const extra = PLAN_LADDER_FEATURES[p.id] || [];
-    if (!extra.length) return p;
+    const ladder = PLAN_BENEFIT_LADDER[p.id];
     const source = Array.isArray(p.features) ? p.features : [];
     const merged = [];
     for (const feature of source) {
-        const normalized = PLAN_FEATURE_SYNONYMS[feature] || feature;
+        let normalized = feature;
+        if (Object.prototype.hasOwnProperty.call(PLAN_FEATURE_SYNONYMS, feature)) {
+            normalized = PLAN_FEATURE_SYNONYMS[feature];
+        }
         if (typeof normalized === 'string' && normalized.trim() && !merged.includes(normalized)) merged.push(normalized);
     }
-    for (const feature of extra) if (!merged.includes(feature)) merged.push(feature);
-    if (source.length === merged.length && source.every((f, i) => merged[i] === f)) return p;
-    return { ...p, features: merged };
+    for (const feature of (ladder ? ladder.pt : [])) if (!merged.includes(feature)) merged.push(feature);
+    const decorated = {
+        ...p,
+        features: merged,
+        featuresEn: ladder ? [...ladder.en] : []
+    };
+    // Não promete mais de 32 jogos, mas não inventa valor onde o plano não tem.
+    if (p.games !== undefined && p.games !== null) {
+        decorated.games = Math.min(Number(p.games) || 0, STEAM_MAX_GAMES);
+    }
+    return decorated;
 }
 
 async function refreshPlansCache() {
@@ -1778,18 +2015,19 @@ function escapeHtmlServer(v) {
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&#39;');
 }
-function renderPlanCardSsr(p) {
+function renderPlanCardSsr(p, locale = 'pt-BR') {
+    const isEn = locale === 'en';
     let highlightClass = 'bg-gray-800 border border-gray-700';
     let badge = '';
     let titleColor = 'text-white';
 
     if (p.style === 'fire') {
         highlightClass = 'premium-highlight bg-gray-800 relative transform transition-transform';
-        badge = '<span class="absolute -top-3 left-1/2 -translate-x-1/2 bg-gradient-to-r from-orange-500 to-red-600 text-white text-xs font-bold px-3 py-1 rounded-full tracking-wider uppercase">Mais Popular</span>';
+        badge = '<span class="absolute -top-3 left-1/2 -translate-x-1/2 bg-gradient-to-r from-orange-500 to-red-600 text-white text-xs font-bold px-3 py-1 rounded-full tracking-wider uppercase">' + (isEn ? 'Most Popular' : 'Mais Popular') + '</span>';
         titleColor = 'text-orange-400';
     } else if (p.style === 'cosmic') {
         highlightClass = 'lifetime-highlight bg-gray-800 relative transform transition-transform';
-        badge = '<span class="absolute -top-3 left-1/2 -translate-x-1/2 bg-gradient-to-r from-purple-600 to-indigo-600 text-white text-xs font-bold px-3 py-1 rounded-full tracking-wider uppercase">Vital&iacute;cio</span>';
+        badge = '<span class="absolute -top-3 left-1/2 -translate-x-1/2 bg-gradient-to-r from-purple-600 to-indigo-600 text-white text-xs font-bold px-3 py-1 rounded-full tracking-wider uppercase">' + (isEn ? 'Lifetime' : 'Vital&iacute;cio') + '</span>';
         titleColor = 'text-purple-400';
     } else if (p.style === 'halloween') {
         highlightClass = 'halloween-highlight bg-gray-800 relative';
@@ -1803,17 +2041,18 @@ function renderPlanCardSsr(p) {
     }
 
     const planPrice = (typeof p.price === 'number' && isFinite(p.price)) ? p.price : 0;
-    const priceDisplay = planPrice === 0 ? 'Gr&aacute;tis' : 'R$ ' + planPrice.toFixed(2).replace('.', ',');
-    const periodDisplay = planPrice === 0 ? '' : (p.days > 0 ? '/m&ecirc;s' : '<span class="text-xs align-top">&Uacute;nico</span>');
-    const buttonText = planPrice === 0 ? 'Criar Conta Gr&aacute;tis' : (p.days === 0 ? 'Comprar Vital&iacute;cio' : 'Assinar Agora');
+    const priceDisplay = planPrice === 0 ? (isEn ? 'Free' : 'Gr&aacute;tis') : 'R$ ' + planPrice.toFixed(2).replace('.', ',');
+    const periodDisplay = planPrice === 0 ? '' : (p.days > 0 ? (isEn ? '/month' : '/m&ecirc;s') : '<span class="text-xs align-top">' + (isEn ? 'once' : '&Uacute;nico') + '</span>');
+    const buttonText = planPrice === 0 ? (isEn ? 'Create Free Account' : 'Criar Conta Gr&aacute;tis') : (p.days === 0 ? (isEn ? 'Buy Lifetime' : 'Comprar Vital&iacute;cio') : (isEn ? 'Subscribe Now' : 'Assinar Agora'));
     const buttonLink = planPrice === 0 ? '/register' : '/checkout?plan=' + encodeURIComponent(p.id);
     const buttonClass = planPrice === 0
         ? 'bg-gray-700 hover:bg-gray-600 text-gray-200'
         : 'bg-blue-600 hover:bg-blue-700 text-white shadow-lg shadow-blue-900/30';
 
+    const features = isEn && Array.isArray(p.featuresEn) ? p.featuresEn : p.features;
     let featuresHtml = '';
-    if (Array.isArray(p.features)) {
-        p.features.forEach((f) => {
+    if (Array.isArray(features)) {
+        features.forEach((f) => {
             featuresHtml += '<li class="flex items-start gap-3 text-sm text-gray-300"><span class="text-green-400 mt-0.5 font-bold">&#10003;</span> ' + escapeHtmlServer(f) + '</li>';
         });
     }
@@ -1832,11 +2071,17 @@ function renderPlanCardSsr(p) {
 
 app.get('/', async (req, res) => {
     res.set('Cache-Control', 'public, max-age=0, must-revalidate');
+    const locale = getLocaleFromRequest(req);
+    // Guarda a escolha explícita para os próximos acessos.
+    if (req.query && req.query.lang) {
+        res.cookie('stf.locale', locale, { maxAge: 365 * 24 * 60 * 60 * 1000, sameSite: 'lax', httpOnly: false });
+    }
     try {
         const plans = await plansCollection.find({ active: true }).toArray();
         plans.sort((a, b) => (a.id === 'free' ? -1 : b.id === 'free' ? 1 : a.price - b.price));
-        const cards = plans.filter((p) => p.id !== 'custom').map(decoratePlanLadderFeatures).map(renderPlanCardSsr).join('\n');
-        const html = getIndexHtml().replace('<!--PLANS_SSR-->', cards);
+        const cards = plans.filter((p) => p.id !== 'custom').map(decoratePlanLadderFeatures).map((p) => renderPlanCardSsr(p, locale)).join('\n');
+        let html = getIndexHtml().replace('<!--PLANS_SSR-->', cards);
+        html = html.replace(/<html lang="[^"]*"/i, `<html lang="${locale}" data-locale="${locale}"`);
         return res.type('html').send(html);
     } catch (e) {
         console.error('[SSR] Falha ao renderizar a home, enviando HTML estático:', e.message);
