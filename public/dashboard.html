@@ -8,7 +8,8 @@
     <link rel="icon" href="/favicon.ico" sizes="32x32">
     <link rel="icon" type="image/png" href="/logo-80.png">
     <link rel="stylesheet" href="/fonts.css?v=1">
-    <link rel="stylesheet" href="/style.css?v=2.5"> 
+    <link rel="stylesheet" href="/style.css?v=2.6">
+    <script src="/i18n.js?v=1"></script> 
     <script async defer src="https://akuma-labs.duckdns.org/tracker.js" integrity="sha384-RV4XP/LuftQe3C9FbdNq4f1tUm1bXNE3piWmNTsyVkqImceqv9WFspWE53Dg9TLl" crossorigin="anonymous" data-website-id="cmnf7gbzi000c45uwzu1aio1m"></script>
 </head>
 <body class="panel-page">
@@ -34,6 +35,13 @@
                 <div style="margin-top: 10px; font-size: 10px; color: #555; border-top: 1px solid #333; padding-top: 5px;">
                     IP: <span id="userIpDisplay" style="color: #888;">Detectando...</span>
                 </div>
+                <label class="language-picker" for="languageSelect">
+                    <span data-i18n="language">Idioma</span>
+                    <select id="languageSelect" aria-label="Idioma">
+                        <option value="pt-BR">Português (BR)</option>
+                        <option value="en">English</option>
+                    </select>
+                </label>
             </div>
             <div class="sidebar-nav">
                 <span class="nav-title">Main</span>
@@ -233,21 +241,136 @@
         </div>
     </div>
 
-    <div id="settingsModal" class="modal">
-        <div class="modal-content">
-            <h2>Configurações da Conta</h2>
-            <div id="settingsForm">
-                <div class="settings-form-row"><label>Título Customizado:</label><input type="text" id="customTitleInput" placeholder="Premium ou Superior"></div>
-                <div class="settings-form-row"><label>Mensagem Automática:</label><input type="text" id="customAwayMessageInput" placeholder="Premium ou Superior"></div>
-                <div class="settings-form-row"><label>Aparecer Offline:</label><label class="switch"><input type="checkbox" id="appearOfflineToggle"><span class="slider"></span></label></div>
-                <div class="settings-form-row"><label>Aceitar Amigos:</label><label class="switch"><input type="checkbox" id="autoAcceptFriendsToggle"><span class="slider"></span></label></div>
-                <div class="settings-form-row"><label>Reconectar Auto:</label><label class="switch"><input type="checkbox" id="autoReloginToggle"><span class="slider"></span></label></div>
-                <div class="settings-form-row"><label>Shared Secret:</label><input type="password" id="sharedSecretInput" maxlength="64"></div>
-                <div class="settings-form-row"><label>Card Farmer:</label><label class="switch"><input type="checkbox" id="cardFarmerToggle"><span class="slider"></span></label></div>
+    <div id="settingsModal" class="modal steam-overlay">
+        <div class="steam-card settings-card" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+            <button type="button" class="steam-close" id="closeSettingsModalButton" data-i18n-aria="close" aria-label="Fechar">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M6 6l12 12"/></svg>
+            </button>
+            <h2 id="settingsTitle" class="steam-title" data-i18n="settingsTitle">Configurações da Conta</h2>
+
+            <div id="upgradeBanner" class="settings-upgrade">
+                <div>
+                    <strong data-i18n="unlockTitle">Desbloqueie recursos premium</strong>
+                    <span data-i18n="unlockSubtitle">Use um plano superior para liberar mais recursos</span>
+                </div>
+                <a href="/#pricing" class="steam-btn steam-btn-sm" data-i18n="viewPlans">Ver planos</a>
             </div>
-            <p id="upgradeHint" style="color: var(--pending-color); font-size: 12px; display:none; text-align: center;">Algumas opções requerem plano superior.</p>
-            <button id="saveSettingsButton">Salvar</button>
-            <button id="closeSettingsModalButton" class="remove-btn">Cancelar</button>
+
+            <div id="settingsForm">
+                <section class="setting-card" id="customTitleCard">
+                    <div class="setting-row">
+                        <div class="setting-copy">
+                            <label for="customTitleInput"><span data-i18n="customTitle">Título personalizado no jogo</span> <span class="plan-badge" data-i18n="premium">Premium</span></label>
+                            <p data-i18n="customTitleHelp">Exibe um status personalizado, real ou fictício</p>
+                        </div>
+                        <label class="switch"><input type="checkbox" id="customTitleEnabled"><span class="slider"></span></label>
+                    </div>
+                    <div class="steam-input-wrap setting-input"><input type="text" id="customTitleInput" maxlength="128" placeholder="STF Boost"></div>
+                </section>
+
+                <section class="setting-card" id="customAwayCard">
+                    <div class="setting-row">
+                        <div class="setting-copy">
+                            <label for="customAwayMessageInput"><span data-i18n="customAway">Mensagem automática de ausência</span> <span class="plan-badge" data-i18n="premium">Premium</span></label>
+                            <p data-i18n="customAwayHelp">Resposta automática enquanto você estiver farmando</p>
+                        </div>
+                        <label class="switch"><input type="checkbox" id="customAwayEnabled"><span class="slider"></span></label>
+                    </div>
+                    <div class="steam-input-wrap setting-input"><input type="text" id="customAwayMessageInput" maxlength="128" placeholder="[Auto] Estou farmando horas com STF Boost"></div>
+                </section>
+
+                <section class="setting-card" id="appearanceCard">
+                    <div class="setting-row setting-appearance">
+                        <div class="setting-copy">
+                            <strong><span data-i18n="appearance">Aparência</span> <span class="plan-badge" data-i18n="premium">Premium</span></strong>
+                            <p data-i18n="appearanceHelp">Escolha seu status e modo de exibição na Steam</p>
+                        </div>
+                        <div class="setting-selects">
+                            <select id="personaStateSelect" data-i18n-aria="appearance">
+                                <option value="online" data-i18n="online">Online</option>
+                                <option value="away" data-i18n="away">Ausente</option>
+                                <option value="offline" data-i18n="invisible">Invisível</option>
+                            </select>
+                            <select id="uiModeSelect" data-i18n-aria="appearance">
+                                <option value="none" data-i18n="normal">Normal</option>
+                                <option value="big_picture" data-i18n="bigPicture">Big Picture</option>
+                                <option value="mobile" data-i18n="mobile">Celular</option>
+                                <option value="web" data-i18n="web">Web</option>
+                            </select>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="setting-card" id="hideActivityCard">
+                    <div class="setting-row">
+                        <div class="setting-copy">
+                            <label for="hideRecentActivityToggle"><span data-i18n="hideActivity">Ocultar atividade recente</span> <span class="plan-badge" data-i18n="premium">Premium</span></label>
+                            <p data-i18n="hideActivityHelp">Preenche os 3 últimos jogos do perfil com os jogos farmados; não altera sua privacidade</p>
+                        </div>
+                        <label class="switch"><input type="checkbox" id="hideRecentActivityToggle"><span class="slider"></span></label>
+                    </div>
+                </section>
+
+                <section class="setting-card">
+                    <div class="setting-row" id="autoRestarterCard">
+                        <div class="setting-copy">
+                            <label for="autoReloginToggle"><span data-i18n="autoRestarter">Reinício automático</span> <span class="plan-badge" data-i18n="basic">Basic</span></label>
+                            <p data-i18n="autoRestarterHelp">Pausa ao abrir um jogo e retoma o farm quando você fechar</p>
+                        </div>
+                        <label class="switch"><input type="checkbox" id="autoReloginToggle"><span class="slider"></span></label>
+                    </div>
+                    <div class="setting-row" id="autoFriendCard">
+                        <div class="setting-copy">
+                            <label for="autoAcceptFriendsToggle"><span data-i18n="autoFriend">Aceitar amigos</span> <span class="plan-badge" data-i18n="plus">Plus</span></label>
+                            <p data-i18n="autoFriendHelp">Aceita automaticamente novos pedidos de amizade</p>
+                        </div>
+                        <label class="switch"><input type="checkbox" id="autoAcceptFriendsToggle"><span class="slider"></span></label>
+                    </div>
+                </section>
+
+                <section class="setting-card" id="autoStopCard">
+                    <div class="setting-row">
+                        <div class="setting-copy">
+                            <label for="autoStopToggle"><span data-i18n="autoStop">Parada automática</span> <span class="plan-badge" data-i18n="basic">Basic</span></label>
+                            <p data-i18n="autoStopHelp">Para o plano depois de farmar a quantidade de horas definida</p>
+                        </div>
+                        <label class="switch"><input type="checkbox" id="autoStopToggle"><span class="slider"></span></label>
+                    </div>
+                    <div id="autoStopHoursWrap" class="setting-hours">
+                        <div class="steam-input-wrap setting-input"><input type="number" id="autoStopHoursInput" min="0.1" max="10000" step="0.5" value="100"></div>
+                        <span data-i18n="hours">horas</span>
+                    </div>
+                </section>
+
+                <section class="setting-card" id="cardFarmerCard">
+                    <div class="setting-row">
+                        <div class="setting-copy">
+                            <label for="cardFarmerToggle"><span data-i18n="cardFarmer">Farm de cartas</span> <span class="plan-badge" data-i18n="plus">Plus</span></label>
+                            <p data-i18n="cardFarmerHelp">Lê suas insígnias e farma os drops restantes em até 32 jogos</p>
+                        </div>
+                        <label class="switch"><input type="checkbox" id="cardFarmerToggle"><span class="slider"></span></label>
+                    </div>
+                    <div class="setting-row" id="resumeAfterCardsWrap">
+                        <div class="setting-copy">
+                            <label for="resumeAfterCardsToggle" data-i18n="resumeAfterCards">Voltar ao farm normal ao concluir</label>
+                            <p data-i18n="resumeAfterCardsHelp">Quando os drops acabarem, volta aos jogos escolhidos em vez de parar</p>
+                        </div>
+                        <label class="switch"><input type="checkbox" id="resumeAfterCardsToggle"><span class="slider"></span></label>
+                    </div>
+                </section>
+
+                <section class="setting-card">
+                    <div class="setting-copy">
+                        <label for="sharedSecretInput" data-i18n="sharedSecret">Shared Secret (2FA legado)</label>
+                        <p data-i18n="sharedSecretHelp">Opcional: gera o código Steam Guard automaticamente em contas antigas</p>
+                    </div>
+                    <div class="steam-input-wrap setting-input"><input type="password" id="sharedSecretInput" maxlength="64" autocomplete="off"></div>
+                </section>
+            </div>
+
+            <div class="settings-footer">
+                <button type="button" id="saveSettingsButton" class="steam-btn" data-i18n="save">Salvar</button>
+            </div>
         </div>
     </div>
     
@@ -373,9 +496,25 @@
             let currentUserGameLimit = 1; 
             let currentUserOwnedGames = [];
 
+            const t = (key, vars) => window.STF_I18N.t(key, vars);
+            window.STF_I18N.init();
+            const languageSelect = document.getElementById('languageSelect');
+            if (languageSelect) languageSelect.addEventListener('change', () => window.STF_I18N.setLocale(languageSelect.value, true));
+            document.addEventListener('stf:languagechange', () => { updateUI(); fetchUserInfo(); });
+
             const icons = { play: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>`, stop: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect></svg>`, guard: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>`, games: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>`, remove: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>`, settings: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>`, refresh: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>` };
             function showToast(msg, type='info') { const c=document.getElementById('toastContainer'), t=document.createElement('div'); t.className=`toast ${type}`; t.textContent=msg; c.appendChild(t); setTimeout(()=>t.classList.add('show'),10); setTimeout(()=>{t.classList.remove('show');setTimeout(()=>t.remove(),500)},4000); }
             function formatUptime(ms) { if(!ms||ms<=0)return '00:00:00'; let s=Math.floor(ms/1000), d=Math.floor(s/86400); s%=86400; let h=Math.floor(s/3600).toString().padStart(2,'0'); s%=3600; let m=Math.floor(s/60).toString().padStart(2,'0'); s=(s%60).toString().padStart(2,'0'); return d>0?`${d}d, ${h}:${m}:${s}`:`${h}:${m}:${s}`; }
+            function translateAccountStatus(status) {
+                if (window.STF_I18N.getLocale() !== 'en') return status;
+                const keys = {
+                    'Rodando': 'running', 'Iniciando...': 'starting', 'Parado': 'stopped',
+                    'Reconectar conta': 'reconnectAccount', 'Auto-Recuperando...': 'autoRecovering',
+                    'Pausado (jogo em uso)': 'pausedGame', 'Parado (Auto Stop)': 'stoppedAutoStop',
+                    'Parado (Cartas concluídas)': 'cardsDone', 'Pendente: Steam Guard': 'guardPending'
+                };
+                return keys[status] ? t(keys[status]) : status;
+            }
 
             // Lógica Alerta
             async function checkGlobalAlert() {
@@ -426,7 +565,7 @@
                 let symbol = '', className = '', intervalTime = 500;
                 
                 if (plan === 'halloween') { symbol = '🦇'; className = 'bat'; intervalTime = 800; }
-                else if (plan === 'christmas') { symbol = '�„️'; className = 'snow'; intervalTime = 300; }
+                else if (plan === 'christmas') { symbol = '❄️'; className = 'snow'; intervalTime = 300; }
                 else if (plan === 'newyear') { symbol = '✨'; className = 'sparkle'; intervalTime = 600; }
                 else return; 
                 
@@ -445,9 +584,10 @@
                     if (!res.ok) { if (res.status === 401) window.location.href = '/login?error=unauthorized'; return; }
                     const data = await res.json();
                     
+                    if (data.country) window.STF_I18N.setCountry(data.country);
                     const planName = data.plan.charAt(0).toUpperCase() + data.plan.slice(1);
-                    if(sidebarUser) sidebarUser.textContent = `Bem-vindo, ${data.username}!`;
-                    if(sidebarPlan) sidebarPlan.textContent = `Plano: ${planName}`;
+                    if(sidebarUser) sidebarUser.textContent = t('welcome', { name: data.username });
+                    if(sidebarPlan) sidebarPlan.textContent = t('plan', { plan: planName });
                     
                     if (currentUserPlan !== data.plan) applyThemeEffects(data.plan);
                     currentUserPlan = data.plan;
@@ -520,7 +660,7 @@
                     for (const u in data.accounts) {
                         const acc = data.accounts[u];
                         const safeUser = escapeHtml(acc.username);
-                        const safeStatus = escapeHtml(acc.status);
+                        const safeStatus = escapeHtml(translateAccountStatus(acc.status));
                         
                         if (acc.status === 'Rodando') runningCount++;
                         else if (acc.status === 'Parado' || acc.status === 'Desconectado') stoppedCount++;
@@ -566,55 +706,7 @@
                         btnSettings.innerHTML=icons.settings+"Config"; 
                         btnSettings.className="settings-btn";
                         
-                        btnSettings.onclick = () => { 
-                            currentlyEditingSettingsFor = acc.username;
-                            const s = acc.settings;
-                            
-                            // Carrega valores
-                            document.getElementById('customTitleInput').value = s.customInGameTitle || '';
-                            document.getElementById('customAwayMessageInput').value = s.customAwayMessage || '';
-                            document.getElementById('appearOfflineToggle').checked = s.appearOffline;
-                            document.getElementById('autoAcceptFriendsToggle').checked = s.autoAcceptFriends;
-                            document.getElementById('autoReloginToggle').checked = s.autoRelogin;
-                            document.getElementById('sharedSecretInput').value = '';
-                            document.getElementById('sharedSecretInput').placeholder = s.hasSharedSecret ? 'Salvo ✓ (deixe vazio para manter)' : 'Shared Secret (2FA)';
-                            const cf = document.getElementById('cardFarmerToggle');
-                            if (cf) cf.checked = !!s.cardFarmer;
-                            
-                            // Elementos a controlar
-                            const elTitle = document.getElementById('customTitleInput');
-                            const elAway = document.getElementById('customAwayMessageInput');
-                            const elOffline = document.getElementById('appearOfflineToggle');
-                            const elFriends = document.getElementById('autoAcceptFriendsToggle');
-                            const elCardFarmer = document.getElementById('cardFarmerToggle');
-                            
-                            // Reseta estados
-                            [elTitle, elAway, elOffline, elFriends, elCardFarmer].forEach(el => {
-                                if (el) { el.disabled = false; if(el.type === 'text') el.placeholder = ''; }
-                            });
-                            
-                            document.getElementById('upgradeHint').style.display = 'none';
-
-                            // Lógica de Bloqueio Visual baseada no plano
-                            const isPremium = ['premium', 'ultimate', 'lifetime', 'halloween', 'christmas', 'newyear'].includes(currentUserPlan);
-                            const isPlus = isPremium || currentUserPlan === 'plus';
-
-                            if (!isPremium) {
-                                if (elTitle) { elTitle.disabled = true; elTitle.placeholder = "Requer Premium"; }
-                                if (elAway) { elAway.disabled = true; elAway.placeholder = "Requer Premium"; }
-                                if (elOffline) elOffline.disabled = true;
-                                document.getElementById('upgradeHint').style.display = 'block';
-                            }
-
-                            if (!isPlus) {
-                                if (elFriends) elFriends.disabled = true;
-                                if (elCardFarmer) elCardFarmer.disabled = true;
-                                document.getElementById('upgradeHint').style.display = 'block';
-                            } else {
-                                if (elCardFarmer) elCardFarmer.disabled = false;
-                            }
-                            settingsModal.style.display = 'block';
-                        };
+                        btnSettings.onclick = () => openAccountSettings(acc);
 
                         const btnDel = document.createElement('button'); btnDel.innerHTML=icons.remove+"Remover"; btnDel.className="remove-btn"; 
                         btnDel.onclick=()=>{if(confirm('Remover?'))fetch(`/api/remove-account/${encodeURIComponent(acc.username)}`,{method:'DELETE'}).then(r=>r.json()).then(d=>showToast(d.message, r.ok?'info':'error')).then(updateUI);};
@@ -1054,28 +1146,115 @@
                 if(res.ok) hideGamesModal();
             };
 
-            const hideSettingsModal = () => { settingsModal.style.display = 'none'; currentlyEditingSettingsFor = null; }
+            const hideSettingsModal = () => {
+                settingsModal.style.display = 'none';
+                settingsModal.classList.remove('is-open');
+                currentlyEditingSettingsFor = null;
+            };
+            const isPremiumPlan = () => ['premium', 'ultimate', 'lifetime', 'halloween', 'christmas', 'newyear'].includes(currentUserPlan);
+            const isPlusPlan = () => isPremiumPlan() || currentUserPlan === 'plus';
+            const isBasicPlan = () => currentUserPlan !== 'free';
+
+            function setSettingLocked(cardId, locked) {
+                const card = document.getElementById(cardId);
+                if (!card) return;
+                card.classList.toggle('setting-locked', locked);
+                card.querySelectorAll('input, select').forEach(el => { el.disabled = locked; });
+            }
+
+            function syncSettingsControls() {
+                const premium = isPremiumPlan();
+                const plus = isPlusPlan();
+                const basic = isBasicPlan();
+                ['customTitleCard', 'customAwayCard', 'appearanceCard', 'hideActivityCard'].forEach(id => setSettingLocked(id, !premium));
+                setSettingLocked('autoFriendCard', !plus);
+                setSettingLocked('cardFarmerCard', !plus);
+                setSettingLocked('autoRestarterCard', !basic);
+                setSettingLocked('autoStopCard', !basic);
+                const upgradeBanner = document.getElementById('upgradeBanner');
+                if (upgradeBanner) upgradeBanner.style.display = premium ? 'none' : 'flex';
+                document.getElementById('customTitleInput').disabled = !premium || !document.getElementById('customTitleEnabled').checked;
+                document.getElementById('customAwayMessageInput').disabled = !premium || !document.getElementById('customAwayEnabled').checked;
+                document.getElementById('autoStopHoursWrap').style.display = document.getElementById('autoStopToggle').checked ? 'flex' : 'none';
+                document.getElementById('resumeAfterCardsWrap').style.display = plus && document.getElementById('cardFarmerToggle').checked ? 'flex' : 'none';
+            }
+
+            function openAccountSettings(acc) {
+                currentlyEditingSettingsFor = acc.username;
+                const s = acc.settings || {};
+                document.getElementById('customTitleInput').value = s.customInGameTitle || '';
+                document.getElementById('customAwayMessageInput').value = s.customAwayMessage || '';
+                document.getElementById('customTitleEnabled').checked = s.customTitleEnabled !== undefined ? !!s.customTitleEnabled : !!s.customInGameTitle;
+                document.getElementById('customAwayEnabled').checked = s.customAwayEnabled !== undefined ? !!s.customAwayEnabled : !!s.customAwayMessage;
+                document.getElementById('personaStateSelect').value = s.personaState || (s.appearOffline ? 'offline' : 'online');
+                document.getElementById('uiModeSelect').value = s.uiMode || 'none';
+                document.getElementById('hideRecentActivityToggle').checked = !!s.hideRecentActivity;
+                document.getElementById('autoAcceptFriendsToggle').checked = !!s.autoAcceptFriends;
+                document.getElementById('autoReloginToggle').checked = !!s.autoRelogin;
+                document.getElementById('autoStopToggle').checked = !!s.autoStop;
+                document.getElementById('autoStopHoursInput').value = s.autoStopHours || 100;
+                document.getElementById('cardFarmerToggle').checked = !!s.cardFarmer;
+                document.getElementById('resumeAfterCardsToggle').checked = s.resumeAfterCards !== false;
+                const secret = document.getElementById('sharedSecretInput');
+                secret.value = '';
+                secret.placeholder = s.hasSharedSecret
+                    ? (window.STF_I18N.getLocale() === 'en' ? 'Saved ✓ (leave blank to keep)' : 'Salvo ✓ (deixe vazio para manter)')
+                    : 'Shared Secret (2FA)';
+                if (!isBasicPlan()) {
+                    document.getElementById('autoReloginToggle').checked = false;
+                    document.getElementById('autoStopToggle').checked = false;
+                }
+                syncSettingsControls();
+                settingsModal.style.display = 'flex';
+                settingsModal.classList.add('is-open');
+            }
+
+            ['customTitleEnabled', 'customAwayEnabled', 'autoStopToggle', 'cardFarmerToggle'].forEach(id => {
+                document.getElementById(id).addEventListener('change', syncSettingsControls);
+            });
             closeSettingsModalButton.addEventListener('click', hideSettingsModal);
             window.addEventListener('click', (event) => { if (event.target == settingsModal) hideSettingsModal(); });
-            saveSettingsButton.addEventListener('click', () => {
+            saveSettingsButton.addEventListener('click', async () => {
                 if (!currentlyEditingSettingsFor) return;
-                const s = {};
-                const elTitle = document.getElementById('customTitleInput');
-                const elAway = document.getElementById('customAwayMessageInput');
-                const elOffline = document.getElementById('appearOfflineToggle');
-                const elFriends = document.getElementById('autoAcceptFriendsToggle');
-                if (!elTitle.disabled) s.customInGameTitle = elTitle.value.slice(0, 128);
-                if (!elAway.disabled) s.customAwayMessage = elAway.value.slice(0, 128);
-                if (!elOffline.disabled) s.appearOffline = !!elOffline.checked;
-                if (elFriends && !elFriends.disabled) s.autoAcceptFriends = !!elFriends.checked;
-                s.autoRelogin = !!document.getElementById('autoReloginToggle').checked;
-                const ss = document.getElementById('sharedSecretInput').value.trim();
-                if (ss) s.sharedSecret = ss.slice(0, 64);
-                const cf = document.getElementById('cardFarmerToggle');
-                if (cf) s.cardFarmer = !!cf.checked;
-                fetch(`/api/save-settings/${currentlyEditingSettingsFor}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ settings: s }) })
-                    .then(r => r.json().then(data => ({ data, ok: r.ok })))
-                    .then(({ data, ok }) => { showToast(data.message, ok ? 'info' : 'error'); if (ok) hideSettingsModal(); });
+                const premium = isPremiumPlan();
+                const plus = isPlusPlan();
+                const basic = isBasicPlan();
+                const settings = {
+                    autoRelogin: basic ? document.getElementById('autoReloginToggle').checked : false,
+                    autoStop: basic ? document.getElementById('autoStopToggle').checked : false,
+                    autoStopHours: Number.parseFloat(document.getElementById('autoStopHoursInput').value),
+                };
+                if (premium) {
+                    Object.assign(settings, {
+                        customTitleEnabled: document.getElementById('customTitleEnabled').checked,
+                        customAwayEnabled: document.getElementById('customAwayEnabled').checked,
+                        customInGameTitle: document.getElementById('customTitleInput').value.slice(0, 128),
+                        customAwayMessage: document.getElementById('customAwayMessageInput').value.slice(0, 128),
+                        personaState: document.getElementById('personaStateSelect').value,
+                        uiMode: document.getElementById('uiModeSelect').value,
+                        hideRecentActivity: document.getElementById('hideRecentActivityToggle').checked,
+                    });
+                }
+                if (plus) {
+                    settings.autoAcceptFriends = document.getElementById('autoAcceptFriendsToggle').checked;
+                    settings.cardFarmer = document.getElementById('cardFarmerToggle').checked;
+                    settings.resumeAfterCards = document.getElementById('resumeAfterCardsToggle').checked;
+                }
+                const secret = document.getElementById('sharedSecretInput').value.trim();
+                if (secret) settings.sharedSecret = secret.slice(0, 64);
+                saveSettingsButton.disabled = true;
+                try {
+                    const res = await fetch(`/api/save-settings/${currentlyEditingSettingsFor}`, {
+                        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ settings })
+                    });
+                    const data = await res.json().catch(() => ({}));
+                    showToast(res.ok ? t('settingsSaved') : (data.message || t('networkError')), res.ok ? 'info' : 'error');
+                    if (res.ok) { hideSettingsModal(); updateUI(); }
+                } catch (e) {
+                    showToast(t('networkError'), 'error');
+                } finally {
+                    saveSettingsButton.disabled = false;
+                }
             });
 
             let searchTimeout;

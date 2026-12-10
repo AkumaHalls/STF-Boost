@@ -17,6 +17,7 @@ const SteamUser = require('steam-user');
 const SteamTotp = require('steam-totp');
 const { LoginSession, EAuthTokenPlatformType } = require('steam-session');
 const QRCode = require('qrcode');
+const SteamFeatures = require('./lib/steam-features');
 
 console.log("[SYSTEM] Inicializando módulos...");
 
@@ -282,10 +283,20 @@ async function sanitizeGatedSettingsForOwner(acc) {
             if (s.appearOffline) { s.appearOffline = false; dirty = true; }
             if (s.customInGameTitle) { s.customInGameTitle = ''; dirty = true; }
             if (s.customAwayMessage) { s.customAwayMessage = ''; dirty = true; }
+            if (s.customTitleEnabled) { s.customTitleEnabled = false; dirty = true; }
+            if (s.customAwayEnabled) { s.customAwayEnabled = false; dirty = true; }
+            if (s.hideRecentActivity) { s.hideRecentActivity = false; dirty = true; }
+            if (s.personaState && s.personaState !== 'online') { s.personaState = 'online'; dirty = true; }
+            if (s.uiMode && s.uiMode !== 'none') { s.uiMode = 'none'; dirty = true; }
+        }
+        if (level < 1) {
+            if (s.autoRelogin) { s.autoRelogin = false; dirty = true; }
+            if (s.autoStop) { s.autoStop = false; dirty = true; }
         }
         if (level < 2) {
             if (s.autoAcceptFriends) { s.autoAcceptFriends = false; dirty = true; }
             if (s.cardFarmer) { s.cardFarmer = false; dirty = true; }
+            if (s.resumeAfterCards) { s.resumeAfterCards = false; dirty = true; }
         }
         if (dirty) {
             acc.settings = s;
@@ -543,27 +554,116 @@ function cleanupAccount(acc) {
         acc.client.removeAllListeners();
     }
     if (acc.farmInterval) clearInterval(acc.farmInterval);
+    if (acc.cardFarmerInterval) clearInterval(acc.cardFarmerInterval);
+    acc.cardFarmerInterval = null;
+    acc.cardFarmerBusy = false;
+    acc.cardDropGames = [];
+    acc.cardDropsRemaining = 0;
     if (acc.reloginTimeout) clearTimeout(acc.reloginTimeout);
     if (acc.guardTimeout) clearTimeout(acc.guardTimeout);
     acc.steamGuardCallback = null;
     acc.isLoggingIn = false;
+    acc.userPlaying = false;
+    acc.webCookies = null;
     acc.sessionStartTime = null;
     acc.farmStartTime = null;
 }
 
-function farmGames(acc) {
-    if (!acc.client || !acc.client.steamID) return;
-    let gamesToPlay = [];
-    if (acc.settings.customInGameTitle && acc.settings.customInGameTitle.trim().length > 0) {
-        gamesToPlay = [acc.settings.customInGameTitle];
-    } else {
-        gamesToPlay = acc.games.map(id => parseInt(id, 10)).filter(id => !isNaN(id) && id > 0).slice(0, 32);
+function syncAutoStopTarget(acc) {
+    const target = SteamFeatures.autoStopTarget(acc, accountTotalFarmedMs(acc));
+    if (target === acc.autoStopTargetFarmedMs) return target;
+    acc.autoStopTargetFarmedMs = target;
+    if (accountsCollection) {
+        accountsCollection.updateOne({ username: acc.username }, { $set: { autoStopTargetFarmedMs: target } }).catch(() => {});
     }
-    const personaState = acc.settings.appearOffline ? SteamUser.EPersonaState.Invisible : SteamUser.EPersonaState.Online;
+    return target;
+}
+
+function checkAutoStop(acc) {
+    if (!SteamFeatures.autoStopReached(acc, accountTotalFarmedMs(acc))) return false;
+    acc.autoStopTargetFarmedMs = null;
+    if (accountsCollection) {
+        accountsCollection.updateOne({ username: acc.username }, { $set: { autoStopTargetFarmedMs: null } }).catch(() => {});
+    }
+    stopWorkerForAccount(acc, 'Parado (Auto Stop)');
+    sendDiscordNotification('⏱️ Auto Stop', 'Tempo configurado de farm concluído.', 16776960, acc.username, 'log');
+    return true;
+}
+
+function farmGames(acc) {
+    if (!acc.client || !acc.client.steamID || acc.userPlaying) return false;
+    if (checkAutoStop(acc)) return false;
+    const gamesToPlay = SteamFeatures.buildGamesToPlay(acc);
     try {
-        acc.client.setPersona(personaState);
-        acc.client.gamesPlayed(gamesToPlay.length > 0 ? gamesToPlay : []);
-    } catch (e) { console.error(`[${acc.username}] Erro farmGames:`, e.message); }
+        acc.client.setPersona(SteamFeatures.personaStateEnum(acc.settings, SteamUser));
+        if (typeof acc.client.setUIMode === 'function') acc.client.setUIMode(SteamFeatures.uiModeEnum(acc.settings, SteamUser));
+        acc.client.gamesPlayed(gamesToPlay);
+        return true;
+    } catch (e) {
+        console.error(`[${acc.username}] Erro farmGames:`, e.message);
+        return false;
+    }
+}
+
+// Sessão web usada somente em memória para ler as insígnias da própria conta.
+// Cookies nunca são persistidos nem incluídos em logs/respostas da API.
+async function steamCommunityGet(acc, path) {
+    if (!acc.webCookies || acc.webCookies.length === 0) throw new Error('Sessão web indisponível');
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 12000);
+    try {
+        const response = await fetch(`https://steamcommunity.com${path}`, {
+            headers: {
+                Cookie: acc.webCookies.join('; '),
+                'User-Agent': 'Mozilla/5.0 (compatible; STF-Boost/1.0)',
+            },
+            signal: controller.signal,
+            redirect: 'follow',
+        });
+        if (!response.ok) throw new Error(`Steam Community HTTP ${response.status}`);
+        return await response.text();
+    } finally {
+        clearTimeout(timeout);
+    }
+}
+
+async function refreshCardFarmer(acc) {
+    if (acc.cardFarmerBusy || !acc.client || !acc.client.steamID || !acc.settings.cardFarmer) return;
+    acc.cardFarmerBusy = true;
+    try {
+        const found = new Map();
+        for (let page = 1; page <= 10; page++) {
+            const html = await steamCommunityGet(acc, `/profiles/${acc.client.steamID.getSteamID64()}/badges/?p=${page}&l=english`);
+            const drops = SteamFeatures.parseCardDrops(html);
+            for (const drop of drops) found.set(drop.appid, drop.remaining);
+            if (drops.length === 0 || !/badge_row/i.test(html)) break;
+        }
+        acc.cardDropGames = [...found.keys()];
+        acc.cardDropsRemaining = [...found.values()].reduce((sum, n) => sum + n, 0);
+        if (acc.cardDropGames.length === 0 && acc.settings.resumeAfterCards === false) {
+            stopWorkerForAccount(acc, 'Parado (Cartas concluídas)');
+            return;
+        }
+        farmGames(acc);
+    } catch (e) {
+        // Falha temporária: mantém a lista anterior e tenta no próximo ciclo.
+        console.error(`[${acc.username}] Card Farmer: ${e.message}`);
+    } finally {
+        acc.cardFarmerBusy = false;
+    }
+}
+
+function configureCardFarmer(acc) {
+    if (acc.cardFarmerInterval) clearInterval(acc.cardFarmerInterval);
+    acc.cardFarmerInterval = null;
+    if (!acc.settings.cardFarmer || !acc.client || !acc.client.steamID) {
+        acc.cardDropGames = [];
+        acc.cardDropsRemaining = 0;
+        return;
+    }
+    refreshCardFarmer(acc).catch(() => {});
+    acc.cardFarmerInterval = setInterval(() => refreshCardFarmer(acc).catch(() => {}), 15 * 60 * 1000);
+    if (acc.cardFarmerInterval.unref) acc.cardFarmerInterval.unref();
 }
 
 // Resolve a credencial usada pelo worker. O refresh token tem prioridade; a
@@ -682,10 +782,11 @@ function setupSteamListeners(acc, password) {
         acc.farmStartTime = Date.now();
         acc.farmedMs = 0;
         acc.farmInterval = setInterval(() => farmGames(acc), 5 * 60 * 1000);
+        configureCardFarmer(acc);
     });
 
     acc.client.on('friendMessage', (steamID, message) => {
-        if (acc.settings.customAwayMessage && acc.settings.customAwayMessage.trim().length > 0) {
+        if (SteamFeatures.hasCustomAwayMessage(acc.settings)) {
             const sid = steamID.getSteamID64();
             const now = Date.now();
             const lastReply = replyCooldowns.get(sid) || 0;
@@ -770,6 +871,30 @@ function setupSteamListeners(acc, password) {
         ).catch((e) => console.error(`[${acc.username}] Erro ao salvar refreshToken:`, e.message));
     });
 
+    // Pausa quando a pessoa abre um jogo em outra sessão e retoma ao fechar.
+    // É o comportamento do "Reinício automático", separado da reconexão de rede.
+    acc.client.on('playingState', (blocked) => {
+        if (blocked) {
+            acc.userPlaying = true;
+            try { acc.client.gamesPlayed([]); } catch (e) {}
+            acc.status = 'Pausado (jogo em uso)';
+            return;
+        }
+        if (!acc.userPlaying) return;
+        acc.userPlaying = false;
+        if (shouldAutoStartAccount(acc)) {
+            acc.status = 'Rodando';
+            farmGames(acc);
+        } else {
+            acc.status = 'Parado';
+        }
+    });
+
+    acc.client.on('webSession', (sessionID, cookies) => {
+        acc.webCookies = Array.isArray(cookies) ? cookies : [];
+        if (acc.settings.cardFarmer) refreshCardFarmer(acc).catch(() => {});
+    });
+
     acc.client.on('sentry', (sentryHash) => {
         acc.sentryFileHash = sentryHash.toString('base64');
         accountsCollection.updateOne({ username: acc.username }, { $set: { sentryFileHash: acc.sentryFileHash } }).catch(() => {});
@@ -795,6 +920,8 @@ async function startWorkerForAccount(accountData) {
     }
 
     cleanupAccount(acc);
+    acc.userPlaying = false;
+    syncAutoStopTarget(acc);
     persistAccountDesiredState(acc, 'running');
 
     if (!accountData.machineId) {
@@ -1083,9 +1210,9 @@ async function connectToDB() {
 async function initializePlans() {
     const defaultPlans = [
         { id: 'free', name: 'Gratuito', price: 0, price_usd: 0, days: 0, accounts: 1, games: 1, style: 'none', active: true, features: ['50 Horas Renováveis', '1 Conta Steam', '1 Jogo Simultâneo', 'Suporte Básico'] },
-        { id: 'basic', name: 'Basic', price: 7.90, price_usd: 3.99, days: 30, accounts: 2, games: 6, style: 'none', active: true, features: ['30 Dias de Acesso', '2 Contas Steam', '6 Jogos Simultâneos', 'Reconexão Automática', 'Suporte 2FA'] },
-        { id: 'plus', name: 'Plus', price: 15.90, price_usd: 6.99, days: 30, accounts: 4, games: 12, style: 'none', active: true, features: ['30 Dias de Acesso', '4 Contas Steam', '12 Jogos Simultâneos', 'Auto-Aceitar Amigos', 'Prioridade na Fila'] },
-        { id: 'premium', name: 'Premium', price: 27.90, price_usd: 9.99, days: 30, accounts: 6, games: 24, style: 'fire', active: true, features: ['30 Dias de Acesso', '6 Contas Steam', '24 Jogos Simultâneos', 'Aparecer Offline', 'Título Personalizado', 'Mensagem Ausente'] },
+        { id: 'basic', name: 'Basic', price: 7.90, price_usd: 3.99, days: 30, accounts: 2, games: 6, style: 'none', active: true, features: ['30 Dias de Acesso', '2 Contas Steam', '6 Jogos Simultâneos', 'Reinício Automático', 'Auto Stop', 'Suporte 2FA'] },
+        { id: 'plus', name: 'Plus', price: 15.90, price_usd: 6.99, days: 30, accounts: 4, games: 12, style: 'none', active: true, features: ['30 Dias de Acesso', '4 Contas Steam', '12 Jogos Simultâneos', 'Aceitar Amigos Automaticamente', 'Farm de Cartas', 'Prioridade na Fila'] },
+        { id: 'premium', name: 'Premium', price: 27.90, price_usd: 9.99, days: 30, accounts: 6, games: 24, style: 'fire', active: true, features: ['30 Dias de Acesso', '6 Contas Steam', '24 Jogos Simultâneos', 'Aparência Personalizada', 'Título no Jogo', 'Mensagem Automática', 'Ocultar Atividade'] },
         { id: 'ultimate', name: 'Ultimate', price: 54.90, price_usd: 14.99, days: 30, accounts: 10, games: 33, style: 'none', active: true, features: ['30 Dias de Acesso', '10 Contas Steam', '33 Jogos (Máx)', 'Todos os Benefícios', 'Suporte VIP', 'Slots Dedicados'] },
         { id: 'lifetime', name: 'Vitalício', price: 249.90, price_usd: 49.99, days: 0, accounts: 10, games: 33, style: 'cosmic', active: true, features: ['Acesso Vitalício', '10 Contas Steam', '33 Jogos (Máx)', 'Status Cósmico no Painel', 'Todas as Funcionalidades'] },
         { id: 'halloween', name: 'Halloween', price: 19.90, price_usd: 7.99, days: 45, accounts: 8, games: 33, style: 'halloween', active: true, features: ['45 Dias (Promo)', '8 Contas', '33 Jogos'] },
@@ -1097,6 +1224,39 @@ async function initializePlans() {
         await plansCollection.updateOne({ id: plan.id }, { $setOnInsert: plan }, { upsert: true });
     }
     await refreshPlansCache();
+}
+
+// Escada de benefícios exibida na home/API. Substitui apenas nomes antigos
+// equivalentes e acrescenta o que falta por plano, sem descartar personalizações
+// feitas no painel admin.
+const PLAN_LADDER_FEATURES = {
+    basic: ['Reinício Automático', 'Auto Stop'],
+    plus: ['Aceitar Amigos Automaticamente', 'Farm de Cartas'],
+    premium: ['Aparência Personalizada', 'Título no Jogo', 'Mensagem Automática', 'Ocultar Atividade'],
+    halloween: ['Benefícios Premium'],
+    christmas: ['Todos os Benefícios'],
+    newyear: ['Todos os Benefícios'],
+};
+const PLAN_FEATURE_SYNONYMS = {
+    'Reconexão Automática': 'Reinício Automático',
+    'Auto-Aceitar Amigos': 'Aceitar Amigos Automaticamente',
+    'Aparecer Offline': 'Aparência Personalizada',
+    'Título Personalizado': 'Título no Jogo',
+    'Mensagem Ausente': 'Mensagem Automática',
+};
+function decoratePlanLadderFeatures(p) {
+    if (!p || typeof p.id !== 'string') return p;
+    const extra = PLAN_LADDER_FEATURES[p.id] || [];
+    if (!extra.length) return p;
+    const source = Array.isArray(p.features) ? p.features : [];
+    const merged = [];
+    for (const feature of source) {
+        const normalized = PLAN_FEATURE_SYNONYMS[feature] || feature;
+        if (typeof normalized === 'string' && normalized.trim() && !merged.includes(normalized)) merged.push(normalized);
+    }
+    for (const feature of extra) if (!merged.includes(feature)) merged.push(feature);
+    if (source.length === merged.length && source.every((f, i) => merged[i] === f)) return p;
+    return { ...p, features: merged };
 }
 
 async function refreshPlansCache() {
@@ -1675,7 +1835,7 @@ app.get('/', async (req, res) => {
     try {
         const plans = await plansCollection.find({ active: true }).toArray();
         plans.sort((a, b) => (a.id === 'free' ? -1 : b.id === 'free' ? 1 : a.price - b.price));
-        const cards = plans.filter((p) => p.id !== 'custom').map(renderPlanCardSsr).join('\n');
+        const cards = plans.filter((p) => p.id !== 'custom').map(decoratePlanLadderFeatures).map(renderPlanCardSsr).join('\n');
         const html = getIndexHtml().replace('<!--PLANS_SSR-->', cards);
         return res.type('html').send(html);
     } catch (e) {
@@ -1790,7 +1950,7 @@ apiRouter.get('/account-games/:username', isAuthenticated, ah(async (req, res) =
 apiRouter.post('/login', loginLimiter, ah(async (req, res) => { const { username, password } = req.body || {}; if (!isStr(username, 1, 64) || !isStr(password, 1, 128)) return res.status(401).json({ message: "Credenciais inválidas." }); const user = await usersCollection.findOne({ username: username.trim() }); if (!user || !(await bcrypt.compare(password, user.password))) return res.status(401).json({ message: "Credenciais inválidas." }); if (user.isBanned) return res.status(403).json({ message: "Conta banida." }); req.session.regenerate((err) => { if (err) return res.status(500).json({ message: "Erro interno." }); req.session.userId = user._id.toString(); req.session.username = user.username; req.session.pwdIssuedAt = user.passwordChangedAt ? new Date(user.passwordChangedAt).getTime() : (user.createdAt ? new Date(user.createdAt).getTime() : Date.now()); res.json({ message: "Login OK" }); }); }));
 apiRouter.get('/auth-status', ah(async (req, res) => { if (req.session.userId) { if (!req.session.username) { try { const user = await usersCollection.findOne({ _id: new ObjectId(req.session.userId) }); if (user) req.session.username = user.username; } catch(e) {} } res.json({ loggedIn: true, username: req.session.username || 'Usuário' }); } else { res.json({ loggedIn: false }); }}));
 apiRouter.get('/geo-status', (req, res) => { const country = getCountryFromRequest(req); res.json({ country: country, currency: country === 'BR' ? 'BRL' : 'USD' });});
-apiRouter.get('/plans', async (req, res) => { try { const plans = await plansCollection.find({ active: true }).toArray(); plans.sort((a, b) => (a.id === 'free' ? -1 : b.id === 'free' ? 1 : a.price - b.price)); res.json(plans); } catch(e) { res.status(500).json([]); }});
+apiRouter.get('/plans', async (req, res) => { try { const plans = await plansCollection.find({ active: true }).toArray(); plans.sort((a, b) => (a.id === 'free' ? -1 : b.id === 'free' ? 1 : a.price - b.price)); res.json(plans.map(decoratePlanLadderFeatures)); } catch(e) { res.status(500).json([]); }});
 
 // ATUALIZAÇÃO NO REGISTER (Gera a chave)
 function validatePasswordStrength(password) {
@@ -1956,8 +2116,8 @@ const purchase = { userId, username, planId, price: parseFloat(price.toFixed(2))
         if (appliedCoupon) await releaseCouponReservation(purchaseResult.insertedId, appliedCoupon);
         res.status(400).json({ message: "Método de pagamento não disponível para sua região." });
     }
-}));apiRouter.get('/user-info', ah(async (req, res) => { const user = await ensureUserPlanStatus(req.session.userId); if (!user) return res.status(404).json({ message: "Erro." }); let fh = user.plan === 'free' ? Math.ceil((user.freeHoursRemaining + (user.bonusHoursRemaining || 0)) / 60000) : 0; const limits = getUserLimits(user); res.json({ username: user.username, plan: user.plan, freeHoursRemaining: fh, planExpiresAt: user.planExpiresAt, gameLimit: limits.games, accountLimit: limits.accounts, currentIP: getIpAndCountry(req).ip }); }));
-apiRouter.get('/status', (req, res) => { const accs = {}; for(const u in liveAccounts) { if(liveAccounts[u].ownerUserID === req.session.userId) { const a = liveAccounts[u]; accs[u] = { username: a.username, status: a.status, games: a.games, settings: publicSettings(a.settings), uptime: a.sessionStartTime ? Date.now() - a.sessionStartTime : 0, hasToken: !!a.encryptedRefreshToken, steamId: a.steamId || null }; } } res.json({ accounts: accs }); });
+}));apiRouter.get('/user-info', ah(async (req, res) => { const user = await ensureUserPlanStatus(req.session.userId); if (!user) return res.status(404).json({ message: "Erro." }); let fh = user.plan === 'free' ? Math.ceil((user.freeHoursRemaining + (user.bonusHoursRemaining || 0)) / 60000) : 0; const limits = getUserLimits(user); res.json({ username: user.username, plan: user.plan, freeHoursRemaining: fh, planExpiresAt: user.planExpiresAt, gameLimit: limits.games, accountLimit: limits.accounts, currentIP: getIpAndCountry(req).ip, country: getCountryFromRequest(req) }); }));
+apiRouter.get('/status', (req, res) => { const accs = {}; for(const u in liveAccounts) { if(liveAccounts[u].ownerUserID === req.session.userId) { const a = liveAccounts[u]; accs[u] = { username: a.username, status: a.status, games: a.games, settings: publicSettings(a.settings), uptime: a.sessionStartTime ? Date.now() - a.sessionStartTime : 0, hasToken: !!a.encryptedRefreshToken, steamId: a.steamId || null, cardDropsRemaining: a.cardDropsRemaining || 0 }; } } res.json({ accounts: accs }); });
 // Fluxo antigo (usuário + senha salva): descontinuado. A senha não pode ser
 // persistida — o novo fluxo guarda apenas o refresh token (POST /api/steam-auth/start).
 apiRouter.post('/add-account', addAccountLimiter, ah(async (req, res) => {
@@ -1967,7 +2127,13 @@ apiRouter.post('/start/:username', ah(async (req, res) => { const u = req.params
 apiRouter.post('/stop/:username', (req, res) => { const u = req.params.username; if (!isStr(u, 1, 64)) return res.status(404).json({ message: "Erro." }); const acc = liveAccounts[u]; if (acc && acc.ownerUserID === req.session.userId) { stopWorkerForAccount(acc); res.json({ message: "OK" }); } else res.status(404).json({ message: "Erro." }); });
 apiRouter.delete('/remove-account/:username', ah(async (req, res) => { const u = req.params.username; if (!isStr(u, 1, 64)) return res.status(404).json({ message: "Erro." }); for (const [authId, pending] of steamAuthAttempts.entries()) { if (pending.userId === req.session.userId && pending.username === u) { cancelSteamAuth(authId); steamAuthAttempts.delete(authId); } } if (liveAccounts[u] && liveAccounts[u].ownerUserID === req.session.userId) { liveAccounts[u].manual_logout = true; cleanupAccount(liveAccounts[u]); delete liveAccounts[u]; } await accountsCollection.deleteOne({ username: u, ownerUserID: req.session.userId }); res.json({ message: "OK" }); }));
 
-const SETTINGS_SCHEMA = { appearOffline: 'bool', autoAcceptFriends: 'bool', autoRelogin: 'bool', customInGameTitle: 'str', customAwayMessage: 'str', sharedSecret: 'str', cardFarmer: 'bool' };
+const SETTINGS_SCHEMA = {
+    appearOffline: 'bool', autoAcceptFriends: 'bool', autoRelogin: 'bool',
+    customInGameTitle: 'str', customAwayMessage: 'str', customTitleEnabled: 'bool', customAwayEnabled: 'bool',
+    sharedSecret: 'str', cardFarmer: 'bool', resumeAfterCards: 'bool',
+    personaState: 'str', uiMode: 'str', hideRecentActivity: 'bool',
+    autoStop: 'bool', autoStopHours: 'number'
+};
 apiRouter.post('/save-settings/:username', ah(async (req, res) => {
     const u = req.params.username;
     const { settings } = req.body || {};
@@ -1980,19 +2146,33 @@ apiRouter.post('/save-settings/:username', ah(async (req, res) => {
     const sanitized = {};
     if ('appearOffline' in settings) { if (typeof settings.appearOffline !== 'boolean') return res.status(400).json({ message: "appearOffline deve ser booleano." }); if (settings.appearOffline && currentLevel < 3) return res.status(403).json({ message: "Requer Plano Premium." }); sanitized.appearOffline = settings.appearOffline; }
     if ('autoAcceptFriends' in settings) { if (typeof settings.autoAcceptFriends !== 'boolean') return res.status(400).json({ message: "autoAcceptFriends deve ser booleano." }); if (settings.autoAcceptFriends && currentLevel < 2) return res.status(403).json({ message: "Requer Plano Plus." }); sanitized.autoAcceptFriends = settings.autoAcceptFriends; }
-    if ('autoRelogin' in settings) { if (typeof settings.autoRelogin !== 'boolean') return res.status(400).json({ message: "autoRelogin deve ser booleano." }); sanitized.autoRelogin = settings.autoRelogin; }
+    if ('autoRelogin' in settings) { if (typeof settings.autoRelogin !== 'boolean') return res.status(400).json({ message: "autoRelogin deve ser booleano." }); if (settings.autoRelogin && currentLevel < 1) return res.status(403).json({ message: "Requer Plano Basic." }); sanitized.autoRelogin = settings.autoRelogin; }
+    if ('resumeAfterCards' in settings) { if (typeof settings.resumeAfterCards !== 'boolean') return res.status(400).json({ message: "resumeAfterCards deve ser booleano." }); if (settings.resumeAfterCards && currentLevel < 2) return res.status(403).json({ message: "Requer Plano Plus ou superior." }); sanitized.resumeAfterCards = settings.resumeAfterCards; }
+    if ('customTitleEnabled' in settings) { if (typeof settings.customTitleEnabled !== 'boolean') return res.status(400).json({ message: "customTitleEnabled deve ser booleano." }); if (settings.customTitleEnabled && currentLevel < 3) return res.status(403).json({ message: "Requer Plano Premium." }); sanitized.customTitleEnabled = settings.customTitleEnabled; }
+    if ('customAwayEnabled' in settings) { if (typeof settings.customAwayEnabled !== 'boolean') return res.status(400).json({ message: "customAwayEnabled deve ser booleano." }); if (settings.customAwayEnabled && currentLevel < 3) return res.status(403).json({ message: "Requer Plano Premium." }); sanitized.customAwayEnabled = settings.customAwayEnabled; }
     if ('cardFarmer' in settings) { if (typeof settings.cardFarmer !== 'boolean') return res.status(400).json({ message: "cardFarmer deve ser booleano." }); if (settings.cardFarmer && currentLevel < 2) return res.status(403).json({ message: "Requer Plano Plus ou superior." }); sanitized.cardFarmer = settings.cardFarmer; }
     if ('customInGameTitle' in settings) { if (typeof settings.customInGameTitle !== 'string' || settings.customInGameTitle.length > 128) return res.status(400).json({ message: "Título inválido." }); if (settings.customInGameTitle.trim().length > 0 && currentLevel < 3) return res.status(403).json({ message: "Requer Plano Premium." }); sanitized.customInGameTitle = settings.customInGameTitle; }
     if ('customAwayMessage' in settings) { if (typeof settings.customAwayMessage !== 'string' || settings.customAwayMessage.length > 128) return res.status(400).json({ message: "Mensagem inválida." }); if (settings.customAwayMessage.trim().length > 0 && currentLevel < 3) return res.status(403).json({ message: "Requer Plano Premium." }); sanitized.customAwayMessage = settings.customAwayMessage; }
+    if ('personaState' in settings) { if (!['online', 'away', 'offline'].includes(settings.personaState)) return res.status(400).json({ message: "Status Steam inválido." }); if (settings.personaState !== 'online' && currentLevel < 3) return res.status(403).json({ message: "Requer Plano Premium." }); sanitized.personaState = settings.personaState; }
+    if ('uiMode' in settings) { if (!['none', 'big_picture', 'mobile', 'web'].includes(settings.uiMode)) return res.status(400).json({ message: "Modo Steam inválido." }); if (settings.uiMode !== 'none' && currentLevel < 3) return res.status(403).json({ message: "Requer Plano Premium." }); sanitized.uiMode = settings.uiMode; }
+    if ('hideRecentActivity' in settings) { if (typeof settings.hideRecentActivity !== 'boolean') return res.status(400).json({ message: "hideRecentActivity deve ser booleano." }); if (settings.hideRecentActivity && currentLevel < 3) return res.status(403).json({ message: "Requer Plano Premium." }); sanitized.hideRecentActivity = settings.hideRecentActivity; }
+    if ('autoStop' in settings) { if (typeof settings.autoStop !== 'boolean') return res.status(400).json({ message: "autoStop deve ser booleano." }); if (settings.autoStop && currentLevel < 1) return res.status(403).json({ message: "Requer Plano Basic." }); sanitized.autoStop = settings.autoStop; }
+    if ('autoStopHours' in settings) { if (typeof settings.autoStopHours !== 'number' || !Number.isFinite(settings.autoStopHours) || settings.autoStopHours < 0.1 || settings.autoStopHours > 10000) return res.status(400).json({ message: "Horas do Auto Stop devem ficar entre 0,1 e 10000." }); sanitized.autoStopHours = settings.autoStopHours; }
     if ('sharedSecret' in settings) {
         if (settings.sharedSecret !== '' && (typeof settings.sharedSecret !== 'string' || settings.sharedSecret.length < 8 || settings.sharedSecret.length > 64)) return res.status(400).json({ message: "Shared Secret inválido." });
         // Cifra antes de persistir; string vazia = manter o secret existente (não entra no $set).
         if (settings.sharedSecret !== '') sanitized.sharedSecret = encrypt(settings.sharedSecret) || settings.sharedSecret;
     }
     if (liveAccounts[u] && liveAccounts[u].ownerUserID === uid) {
-        const merged = { ...(liveAccounts[u].settings || {}), ...sanitized };
-        await accountsCollection.updateOne({ username: u, ownerUserID: uid }, { $set: { settings: merged } });
+        const previous = liveAccounts[u].settings || {};
+        const merged = { ...previous, ...sanitized };
+        if (merged.autoStop && !(Number(merged.autoStopHours) > 0)) return res.status(400).json({ message: "Informe após quantas horas o Auto Stop deve desligar." });
+        if (merged.autoStop && (!previous.autoStop || previous.autoStopHours !== merged.autoStopHours)) liveAccounts[u].autoStopTargetFarmedMs = null;
+        if (!merged.autoStop) liveAccounts[u].autoStopTargetFarmedMs = null;
         liveAccounts[u].settings = merged;
+        syncAutoStopTarget(liveAccounts[u]);
+        await accountsCollection.updateOne({ username: u, ownerUserID: uid }, { $set: { settings: merged } });
+        configureCardFarmer(liveAccounts[u]);
         farmGames(liveAccounts[u]);
         res.json({ message: "OK" });
     } else res.status(404).json({ message: "Erro." });
@@ -2522,7 +2702,7 @@ if (process.env.NODE_ENV === 'test') {
         encrypt, decrypt, safeCompare, isStr, isUsername, isEmail, isObjId,
         isStrArray, validatePasswordStrength,
         claimPendingPurchase, activateUserPlan, sanitizeGatedSettingsForOwner,
-        generateLicenseForPurchase, refreshPlansCache, isMaintenanceMode,
+        generateLicenseForPurchase, refreshPlansCache, decoratePlanLadderFeatures, isMaintenanceMode,
         checkExpiredPlans, enforceUserLimits, verifyMpSignature,
         applyReferralBonus, deductFreeTime, findReferralCode, generateReferralCode,
         releaseCouponReservation, releaseStaleCouponReservations,
