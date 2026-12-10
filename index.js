@@ -159,75 +159,51 @@ let PLAN_LIMITS = {
     'custom': { accounts: 1, games: 10 }
 };
 
-// Matriz única de benefícios. Deve refletir exatamente o que os gates de
-// settings e o worker liberam. O preço/limite continua vindo do plano.
-const PLAN_BENEFIT_LADDER = {
-    free: {
+// Benefícios por NÍVEL de plano. Aqui só entra recurso que o código realmente
+// libera (gates em sanitizeGatedSettingsForOwner e em /api/save-settings).
+// Duração, contas e jogos NÃO ficam aqui: vêm sempre do documento do plano,
+// porque planos sazonais e o plano personalizado têm valores próprios.
+const PLAN_TIER_BENEFITS = [
+    {
+        // Nível 0 — todos os planos
         pt: [
-            '50 horas renováveis',
-            '1 conta Steam',
-            '1 jogo por vez',
             'Conexão por QR Code, login e 2FA',
             'Token de sessão criptografado (sem guardar senha)',
             'Retomada automática após reinício do servidor'
         ],
         en: [
-            '50 renewable hours',
-            '1 Steam account',
-            '1 game at a time',
             'QR Code, login and 2FA connection',
             'Encrypted session token (password not stored)',
             'Automatic resume after server restart'
         ]
     },
-    basic: {
+    {
+        // Nível 1 — Basic
         pt: [
-            '30 dias de acesso',
-            '2 contas Steam',
-            '6 jogos simultâneos',
-            'Conexão por QR Code, login e 2FA',
-            'Token de sessão criptografado (sem guardar senha)',
-            'Retomada automática após reinício do servidor',
             'Pausa ao jogar e retoma quando você fechar o jogo',
             'Parada automática após X horas farmadas'
         ],
         en: [
-            '30 days of access',
-            '2 Steam accounts',
-            '6 simultaneous games',
-            'QR Code, login and 2FA connection',
-            'Encrypted session token (password not stored)',
-            'Automatic resume after server restart',
             'Pauses when you play and resumes when you close the game',
             'Auto stop after X boosted hours'
         ]
     },
-    plus: {
+    {
+        // Nível 2 — Plus
         pt: [
-            '30 dias de acesso',
-            '4 contas Steam',
-            '12 jogos simultâneos',
-            'Tudo do plano Basic',
             'Aceitar amigos automaticamente',
-            'Farm de cartas com até 32 jogos',
+            'Farm de cartas',
             'Retomar farm normal quando as cartas acabarem'
         ],
         en: [
-            '30 days of access',
-            '4 Steam accounts',
-            '12 simultaneous games',
-            'Everything in Basic',
             'Automatically accept friend requests',
-            'Card farmer across up to 32 games',
+            'Card farmer',
             'Resume normal boosting when cards are done'
         ]
     },
-    premium: {
+    {
+        // Nível 3 — Premium
         pt: [
-            '30 dias de acesso',
-            '6 contas Steam',
-            '24 jogos simultâneos',
-            'Tudo do plano Plus',
             'Título personalizado no jogo',
             'Mensagem automática de ausência',
             'Status da Steam: Online, Ausente ou Invisível',
@@ -235,134 +211,85 @@ const PLAN_BENEFIT_LADDER = {
             'Ocultar atividade recente (preenche os 3 últimos jogos)'
         ],
         en: [
-            '30 days of access',
-            '6 Steam accounts',
-            '24 simultaneous games',
-            'Everything in Plus',
             'Custom in-game title',
             'Custom away auto-reply',
             'Steam status: Online, Away or Invisible',
             'Steam mode: Normal, Big Picture, Mobile or Web',
             'Hide recent activity (fills the 3 latest game slots)'
         ]
-    },
-    ultimate: {
-        pt: [
-            '30 dias de acesso',
-            '10 contas Steam',
-            '32 jogos simultâneos (máximo da Steam)',
-            'Tudo do plano Premium'
-        ],
-        en: [
-            '30 days of access',
-            '10 Steam accounts',
-            '32 simultaneous games (Steam maximum)',
-            'Everything in Premium'
-        ]
-    },
-    lifetime: {
-        pt: [
-            'Acesso vitalício',
-            '10 contas Steam',
-            '32 jogos simultâneos (máximo da Steam)',
-            'Tudo do plano Premium'
-        ],
-        en: [
-            'Lifetime access',
-            '10 Steam accounts',
-            '32 simultaneous games (Steam maximum)',
-            'Everything in Premium'
-        ]
-    },
-    halloween: {
-        pt: [
-            '45 dias de acesso',
-            '8 contas Steam',
-            '32 jogos simultâneos',
-            'Tudo do plano Premium'
-        ],
-        en: [
-            '45 days of access',
-            '8 Steam accounts',
-            '32 simultaneous games',
-            'Everything in Premium'
-        ]
-    },
-    christmas: {
-        pt: [
-            '365 dias de acesso',
-            '10 contas Steam',
-            '32 jogos simultâneos',
-            'Tudo do plano Premium'
-        ],
-        en: [
-            '365 days of access',
-            '10 Steam accounts',
-            '32 simultaneous games',
-            'Everything in Premium'
-        ]
-    },
-    newyear: {
-        pt: [
-            '30 dias de acesso',
-            '10 contas Steam',
-            '32 jogos simultâneos',
-            'Tudo do plano Premium'
-        ],
-        en: [
-            '30 days of access',
-            '10 Steam accounts',
-            '32 simultaneous games',
-            'Everything in Premium'
-        ]
-    },
-    custom: {
-        pt: [
-            'Duração configurável',
-            'Contas configuráveis',
-            'Jogos configuráveis',
-            'Tudo do plano Basic'
-        ],
-        en: [
-            'Configurable duration',
-            'Configurable accounts',
-            'Configurable games',
-            'Everything in Basic'
-        ]
     }
+];
+
+// Nome padrão de cada plano. Serve só para decidir se o nome no banco ainda é o
+// original (aí pode ser traduzido) ou se o admin renomeou (aí NUNCA mexemos).
+const PLAN_DEFAULT_NAMES = {
+    free: 'Gratuito', basic: 'Basic', plus: 'Plus', premium: 'Premium',
+    ultimate: 'Ultimate', lifetime: 'Vitalício', halloween: 'Halloween',
+    christmas: 'Natal', newyear: 'Ano Novo', custom: 'Personalizado'
+};
+const PLAN_NAME_EN = {
+    free: 'Free', basic: 'Basic', plus: 'Plus', premium: 'Premium',
+    ultimate: 'Ultimate', lifetime: 'Lifetime', halloween: 'Halloween',
+    christmas: 'Christmas', newyear: 'New Year', custom: 'Custom'
 };
 
-// Sinônimos/entries antigas que não descrevem mais o comportamento real.
+// Linhas antigas de duração/limite que duplicavam os dados reais do plano.
+const LEGACY_PLAN_LINE_RE = new RegExp([
+    '^\\d+\\s*dias?(\\s+de\\s+acesso)?$',
+    '^\\d+\\s*horas?(\\s+renov[aá]veis)?$',
+    '^\\d+\\s*contas?(\\s+steam)?$',
+    '^\\d+\\s*jogos?(\\s*\\(m[aá]x\\.?\\))?$',
+    '^\\d+\\s*jogos?\\s*simult[aâ]neos?(\\s*\\(m[aá]ximo da steam\\))?$',
+    '^\\d+\\s*jogo\\s*por\\s*vez$',
+    '^1\\s*ano\\s*de\\s*acesso$',
+    '^acesso\\s+vital[ií]cio$',
+    '^dura[cç][aã]o\\s+configur[aá]vel$',
+    '^contas\\s+configur[aá]veis$',
+    '^jogos\\s+configur[aá]veis$',
+    '^configura[cç][aã]o\\s+flex[ií]vel$'
+].join('|'), 'i');
+
+// Sinônimos antigos → nome atual. Só recursos: números vêm do plano.
 const PLAN_FEATURE_SYNONYMS = {
     'Reconexão Automática': 'Pausa ao jogar e retoma quando você fechar o jogo',
+    'Reinício Automático': 'Pausa ao jogar e retoma quando você fechar o jogo',
+    'Auto Stop': 'Parada automática após X horas farmadas',
     'Auto-Aceitar Amigos': 'Aceitar amigos automaticamente',
+    'Aceitar Amigos Automaticamente': 'Aceitar amigos automaticamente',
+    'Farm de Cartas': 'Farm de cartas',
     'Aparecer Offline': 'Status da Steam: Online, Ausente ou Invisível',
+    'Aparência Personalizada': '',
     'Título Personalizado': 'Título personalizado no jogo',
+    'Título no Jogo': 'Título personalizado no jogo',
     'Mensagem Ausente': 'Mensagem automática de ausência',
-    'Todos os Benefícios': 'Tudo do plano anterior',
-    'Todas as Funcionalidades': 'Tudo do plano anterior',
-    '50 Horas Renováveis': '50 horas renováveis',
-    '1 Conta Steam': '1 conta Steam',
-    '1 Jogo Simultâneo': '1 jogo por vez',
-    '30 Dias de Acesso': '30 dias de acesso',
-    '45 Dias de Acesso': '45 dias de acesso',
-    '365 Dias de Acesso': '365 dias de acesso',
-    '2 Contas Steam': '2 contas Steam',
-    '4 Contas Steam': '4 contas Steam',
-    '6 Contas Steam': '6 contas Steam',
-    '8 Contas Steam': '8 contas Steam',
-    '10 Contas Steam': '10 contas Steam',
-    '6 Jogos Simultâneos': '6 jogos simultâneos',
-    '12 Jogos Simultâneos': '12 jogos simultâneos',
-    '24 Jogos Simultâneos': '24 jogos simultâneos',
-    '32 Jogos Simultâneos': '32 jogos simultâneos',
+    'Mensagem Automática': 'Mensagem automática de ausência',
+    'Ocultar Atividade': 'Ocultar atividade recente (preenche os 3 últimos jogos)',
+    'Todos os Benefícios': '',
+    'Todas as Funcionalidades': '',
     'Slots Dedicados': '',
-    'Suporte VIP': '',
-    'Suporte 2FA': '',
     'Prioridade na Fila': ''
+};
+
+// Chave de comparação: ignora caixa, acento e pontuação, para não duplicar
+// "Farm de Cartas" com "Farm de cartas".
+function planFeatureKey(value) {
+    return String(value || '')
+        .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, ' ')
+        .trim();
+}
+
+// Tradução das linhas extras que o admin costuma manter nos planos padrão.
+const PLAN_EXTRA_EN = {
+    'Suporte Básico': 'Basic support',
+    'Suporte 2FA': '2FA support',
+    'Suporte VIP': 'VIP support',
+    'Status Cósmico no Painel': 'Cosmic status in the dashboard'
 };
 let GLOBAL_PLANS = {}; 
 const hasPlan = (id) => typeof id === 'string' && Object.prototype.hasOwnProperty.call(GLOBAL_PLANS, id); 
+const warnedPlansWithoutLevel = new Set();
 
 const mongoClient = new MongoClient(MONGODB_URI);
 let accountsCollection, siteSettingsCollection, usersCollection, licensesCollection, plansCollection, couponsCollection, purchasesCollection, referralsCollection, fraudEventsCollection;
@@ -1444,51 +1371,124 @@ async function connectToDB() {
     } catch (e) { console.error("[DB] Erro fatal:", e); process.exit(1); } 
 }
 
-function defaultPlanFeatures(id) {
-    const ladder = PLAN_BENEFIT_LADDER[id];
-    return ladder ? [...ladder.pt] : [];
+// Nível efetivo do plano. Planos conhecidos usam PLAN_LEVELS; planos criados
+// no painel admin podem declarar `level` (0-5) no próprio documento.
+function planBenefitLevel(id) {
+    return Object.prototype.hasOwnProperty.call(PLAN_LEVELS, id) ? PLAN_LEVELS[id] : null;
+}
+
+// Monta a lista de benefícios a partir dos dados REAIS do plano:
+// dias/contas/jogos saem de days/accounts/games (nada fixo), e os recursos
+// saem do nível de gates. Assim plano sazonal e personalizado nunca divergem.
+function buildPlanBenefitLines(plan, locale) {
+    const idx = locale === 'en' ? 1 : 0;
+    const lines = [];
+    const days = Number(plan.days) || 0;
+    const accounts = Math.max(1, Number(plan.accounts) || 1);
+    const games = Math.min(Math.max(1, Number(plan.games) || 1), STEAM_MAX_GAMES);
+    const price = Number(plan.price) || 0;
+
+    if (plan.id === 'custom') {
+        lines.push(idx ? 'Configurable duration' : 'Duração configurável');
+        lines.push(idx ? 'Configurable accounts' : 'Contas configuráveis');
+        lines.push(idx ? 'Configurable games' : 'Jogos configuráveis');
+    } else {
+        if (days > 0) lines.push(idx ? `${days} days of access` : `${days} dias de acesso`);
+        else if (price > 0) lines.push(idx ? 'Lifetime access' : 'Acesso vitalício');
+        else lines.push(idx ? '50 free hours, renewable once a week' : '50 horas grátis, renováveis 1x por semana');
+
+        lines.push(idx
+            ? `${accounts} Steam account${accounts > 1 ? 's' : ''}`
+            : `${accounts} conta${accounts > 1 ? 's' : ''} Steam`);
+
+        if (games === 1) {
+            lines.push(idx ? '1 game at a time' : '1 jogo por vez');
+        } else {
+            const maxLabel = games >= STEAM_MAX_GAMES ? (idx ? ' (Steam maximum)' : ' (máximo da Steam)') : '';
+            lines.push(idx ? `${games} simultaneous games${maxLabel}` : `${games} jogos simultâneos${maxLabel}`);
+        }
+    }
+
+    const level = planBenefitLevel(plan.id);
+    if (level !== null) {
+        const key = idx ? 'en' : 'pt';
+        for (let l = 0; l <= level; l++) {
+            const tier = PLAN_TIER_BENEFITS[l];
+            if (tier && Array.isArray(tier[key])) lines.push(...tier[key]);
+        }
+    }
+    return lines;
 }
 
 async function initializePlans() {
     const defaultPlans = [
-        { id: 'free', name: 'Gratuito', price: 0, price_usd: 0, days: 0, accounts: 1, games: 1, style: 'none', active: true, features: defaultPlanFeatures('free') },
-        { id: 'basic', name: 'Basic', price: 7.90, price_usd: 3.99, days: 30, accounts: 2, games: 6, style: 'none', active: true, features: defaultPlanFeatures('basic') },
-        { id: 'plus', name: 'Plus', price: 15.90, price_usd: 6.99, days: 30, accounts: 4, games: 12, style: 'none', active: true, features: defaultPlanFeatures('plus') },
-        { id: 'premium', name: 'Premium', price: 27.90, price_usd: 9.99, days: 30, accounts: 6, games: 24, style: 'fire', active: true, features: defaultPlanFeatures('premium') },
-        { id: 'ultimate', name: 'Ultimate', price: 54.90, price_usd: 14.99, days: 30, accounts: 10, games: STEAM_MAX_GAMES, style: 'none', active: true, features: defaultPlanFeatures('ultimate') },
-        { id: 'lifetime', name: 'Vitalício', price: 249.90, price_usd: 49.99, days: 0, accounts: 10, games: STEAM_MAX_GAMES, style: 'cosmic', active: true, features: defaultPlanFeatures('lifetime') },
-        { id: 'halloween', name: 'Halloween', price: 19.90, price_usd: 7.99, days: 45, accounts: 8, games: STEAM_MAX_GAMES, style: 'halloween', active: true, features: defaultPlanFeatures('halloween') },
-        { id: 'christmas', name: 'Natal', price: 89.90, price_usd: 29.99, days: 365, accounts: 10, games: STEAM_MAX_GAMES, style: 'christmas', active: true, features: defaultPlanFeatures('christmas') },
-        { id: 'newyear', name: 'Ano Novo', price: 12.90, price_usd: 5.99, days: 30, accounts: 10, games: STEAM_MAX_GAMES, style: 'newyear', active: true, features: defaultPlanFeatures('newyear') },
-        { id: 'custom', name: 'Personalizado', price: 15.00, price_usd: 5.00, days: 30, accounts: 1, games: 10, style: 'none', active: true, features: defaultPlanFeatures('custom') }
+        { id: 'free', name: 'Gratuito', price: 0, price_usd: 0, days: 0, accounts: 1, games: 1, style: 'none', active: true },
+        { id: 'basic', name: 'Basic', price: 7.90, price_usd: 3.99, days: 30, accounts: 2, games: 6, style: 'none', active: true },
+        { id: 'plus', name: 'Plus', price: 15.90, price_usd: 6.99, days: 30, accounts: 4, games: 12, style: 'none', active: true },
+        { id: 'premium', name: 'Premium', price: 27.90, price_usd: 9.99, days: 30, accounts: 6, games: 24, style: 'fire', active: true },
+        { id: 'ultimate', name: 'Ultimate', price: 54.90, price_usd: 14.99, days: 30, accounts: 10, games: STEAM_MAX_GAMES, style: 'none', active: true },
+        { id: 'lifetime', name: 'Vitalício', price: 249.90, price_usd: 49.99, days: 0, accounts: 10, games: STEAM_MAX_GAMES, style: 'cosmic', active: true },
+        { id: 'halloween', name: 'Halloween', price: 19.90, price_usd: 7.99, days: 45, accounts: 8, games: STEAM_MAX_GAMES, style: 'halloween', active: true },
+        { id: 'christmas', name: 'Natal', price: 89.90, price_usd: 29.99, days: 365, accounts: 10, games: STEAM_MAX_GAMES, style: 'christmas', active: true },
+        { id: 'newyear', name: 'Ano Novo', price: 12.90, price_usd: 5.99, days: 30, accounts: 10, games: STEAM_MAX_GAMES, style: 'newyear', active: true },
+        { id: 'custom', name: 'Personalizado', price: 15.00, price_usd: 5.00, days: 30, accounts: 1, games: 10, style: 'none', active: true }
     ];
     for (const plan of defaultPlans) {
-        await plansCollection.updateOne({ id: plan.id }, { $setOnInsert: plan }, { upsert: true });
+        // $setOnInsert: nunca sobrescreve nome, preço, dias ou benefícios que o
+        // admin já ajustou no banco.
+        await plansCollection.updateOne(
+            { id: plan.id },
+            { $setOnInsert: { ...plan, features: buildPlanBenefitLines(plan, 'pt') } },
+            { upsert: true }
+        );
     }
     await refreshPlansCache();
 }
 
-// Normaliza benefícios de planos já existentes no banco: aplica sinônimos,
-// remove itens que não existem mais e garante os benefícios reais do plano.
-// Também entrega a versão em inglês para a home/API.
+// Entrega a lista final usada na home e em /api/plans. Regras:
+// - nome do banco é a verdade; só traduz se ainda for o nome padrão;
+// - planos conhecidos: duração/contas/jogos vêm do plano + recursos do nível;
+// - planos criados no admin sem nível definido: mantém exatamente o banco;
+// - extras escritos pelo admin são preservados (sem linhas numéricas antigas).
 function decoratePlanLadderFeatures(p) {
     if (!p || typeof p.id !== 'string') return p;
-    const ladder = PLAN_BENEFIT_LADDER[p.id];
-    const source = Array.isArray(p.features) ? p.features : [];
-    const merged = [];
-    for (const feature of source) {
-        let normalized = feature;
-        if (Object.prototype.hasOwnProperty.call(PLAN_FEATURE_SYNONYMS, feature)) {
-            normalized = PLAN_FEATURE_SYNONYMS[feature];
+
+    const decorated = { ...p };
+    decorated.nameEn = (PLAN_DEFAULT_NAMES[p.id] && p.name === PLAN_DEFAULT_NAMES[p.id] && PLAN_NAME_EN[p.id])
+        ? PLAN_NAME_EN[p.id]
+        : (p.name || '');
+
+    const level = planBenefitLevel(p.id);
+    let features = [];
+    let extras = [];
+    if (level !== null) {
+        features = buildPlanBenefitLines(p, 'pt');
+        const seen = new Set(features.map(planFeatureKey));
+        for (const raw of (Array.isArray(p.features) ? p.features : [])) {
+            if (typeof raw !== 'string') continue;
+            const trimmed = raw.trim();
+            if (!trimmed) continue;
+            // Linhas numéricas antigas (inclusive "45 Dias (Promo)") são descartadas.
+            if (LEGACY_PLAN_LINE_RE.test(trimmed.replace(/\s*\([^)]*\)\s*$/, ''))) continue;
+            let normalized = trimmed;
+            if (Object.prototype.hasOwnProperty.call(PLAN_FEATURE_SYNONYMS, trimmed)) {
+                normalized = PLAN_FEATURE_SYNONYMS[trimmed];
+            }
+            if (!normalized) continue;
+            const key = planFeatureKey(normalized);
+            if (seen.has(key)) continue;
+            seen.add(key);
+            extras.push(normalized);
         }
-        if (typeof normalized === 'string' && normalized.trim() && !merged.includes(normalized)) merged.push(normalized);
+        features = features.concat(extras);
+    } else {
+        features = Array.isArray(p.features) ? p.features.filter(f => typeof f === 'string') : [];
     }
-    for (const feature of (ladder ? ladder.pt : [])) if (!merged.includes(feature)) merged.push(feature);
-    const decorated = {
-        ...p,
-        features: merged,
-        featuresEn: ladder ? [...ladder.en] : []
-    };
+    decorated.features = features;
+    decorated.featuresEn = level !== null
+        ? buildPlanBenefitLines(p, 'en').concat(extras.map(e => PLAN_EXTRA_EN[e] || e))
+        : (Array.isArray(p.featuresEn) && p.featuresEn.length ? [...p.featuresEn] : [...features]);
+
     // Não promete mais de 32 jogos, mas não inventa valor onde o plano não tem.
     if (p.games !== undefined && p.games !== null) {
         decorated.games = Math.min(Number(p.games) || 0, STEAM_MAX_GAMES);
@@ -1500,7 +1500,19 @@ async function refreshPlansCache() {
     try {
         const plans = await plansCollection.find({}).toArray();
         GLOBAL_PLANS = {};
-        plans.forEach(p => { if (p && typeof p.id === 'string' && /^[a-z0-9_\-]{1,32}$/.test(p.id) && p.id !== '__proto__') { GLOBAL_PLANS[p.id] = p; PLAN_LIMITS[p.id] = { accounts: p.accounts, games: p.games }; } });
+        plans.forEach(p => {
+            if (!p || typeof p.id !== 'string' || !/^[a-z0-9_\-]{1,32}$/.test(p.id) || p.id === '__proto__') return;
+            GLOBAL_PLANS[p.id] = p;
+            PLAN_LIMITS[p.id] = { accounts: p.accounts, games: p.games };
+            // Planos criados no admin podem declarar o nível de benefícios.
+            if (Number.isInteger(p.level) && p.level >= 0 && p.level <= 5) PLAN_LEVELS[p.id] = p.level;
+            // Avisa uma única vez: plano fora do padrão sem nível = usuários
+            // ficam no nível 0 (sem recursos pagos).
+            if (!Object.prototype.hasOwnProperty.call(PLAN_LEVELS, p.id) && !warnedPlansWithoutLevel.has(p.id)) {
+                warnedPlansWithoutLevel.add(p.id);
+                console.warn(`[PLANS] Plano "${p.id}" (${p.name}) não tem nível definido; defina 0-5 no painel admin para liberar os recursos corretos.`);
+            }
+        });
     } catch (e) { console.error("[PLANS] Erro ao atualizar cache:", e.message); }
 }
 
@@ -2057,9 +2069,11 @@ function renderPlanCardSsr(p, locale = 'pt-BR') {
         });
     }
 
+    const planName = (isEn && p.nameEn) ? p.nameEn : (p.name || '');
+
     return '<div class="' + highlightClass + ' p-6 rounded-xl flex flex-col h-full relative">' +
         badge +
-        '<h3 class="text-2xl font-bold text-center mb-2 ' + titleColor + ' tech-font mt-2">' + escapeHtmlServer(p.name) + '</h3>' +
+        '<h3 class="text-2xl font-bold text-center mb-2 ' + titleColor + ' tech-font mt-2">' + escapeHtmlServer(planName) + '</h3>' +
         '<div class="text-center my-6">' +
         '<span class="text-4xl font-bold text-white">' + priceDisplay + '</span>' +
         '<span class="text-gray-400 font-medium">' + periodDisplay + '</span>' +
@@ -2361,7 +2375,7 @@ const purchase = { userId, username, planId, price: parseFloat(price.toFixed(2))
         if (appliedCoupon) await releaseCouponReservation(purchaseResult.insertedId, appliedCoupon);
         res.status(400).json({ message: "Método de pagamento não disponível para sua região." });
     }
-}));apiRouter.get('/user-info', ah(async (req, res) => { const user = await ensureUserPlanStatus(req.session.userId); if (!user) return res.status(404).json({ message: "Erro." }); let fh = user.plan === 'free' ? Math.ceil((user.freeHoursRemaining + (user.bonusHoursRemaining || 0)) / 60000) : 0; const limits = getUserLimits(user); res.json({ username: user.username, plan: user.plan, freeHoursRemaining: fh, planExpiresAt: user.planExpiresAt, gameLimit: limits.games, accountLimit: limits.accounts, currentIP: getIpAndCountry(req).ip, country: getCountryFromRequest(req) }); }));
+}));apiRouter.get('/user-info', ah(async (req, res) => { const user = await ensureUserPlanStatus(req.session.userId); if (!user) return res.status(404).json({ message: "Erro." }); let fh = user.plan === 'free' ? Math.ceil((user.freeHoursRemaining + (user.bonusHoursRemaining || 0)) / 60000) : 0; const limits = getUserLimits(user); const planDoc = GLOBAL_PLANS[user.plan]; res.json({ username: user.username, plan: user.plan, planName: (planDoc && planDoc.name) || user.plan, planLevel: PLAN_LEVELS[user.plan] || 0, freeHoursRemaining: fh, planExpiresAt: user.planExpiresAt, gameLimit: limits.games, accountLimit: limits.accounts, currentIP: getIpAndCountry(req).ip, country: getCountryFromRequest(req) }); }));
 apiRouter.get('/status', (req, res) => { const accs = {}; for(const u in liveAccounts) { if(liveAccounts[u].ownerUserID === req.session.userId) { const a = liveAccounts[u]; accs[u] = { username: a.username, status: a.status, games: a.games, settings: publicSettings(a.settings), uptime: a.sessionStartTime ? Date.now() - a.sessionStartTime : 0, hasToken: !!a.encryptedRefreshToken, steamId: a.steamId || null, cardDropsRemaining: a.cardDropsRemaining || 0 }; } } res.json({ accounts: accs }); });
 // Fluxo antigo (usuário + senha salva): descontinuado. A senha não pode ser
 // persistida — o novo fluxo guarda apenas o refresh token (POST /api/steam-auth/start).
@@ -2815,7 +2829,7 @@ adminApiRouter.post('/update-plan', ah(async (req, res) => {
 adminApiRouter.post('/assign-key', ah(async (req, res) => { const { licenseId, username } = req.body || {}; if (!isObjId(licenseId)) return res.status(400).json({ message: "Licença inválida." }); if (!isStr(username, 3, 64)) return res.status(400).json({ message: "Usuário inválido." }); const user = await usersCollection.findOne({ username: username.trim() }); if (!user) return res.status(404).json({ message: "User não achado." }); await licensesCollection.updateOne({ _id: new ObjectId(licenseId) }, { $set: { assignedTo: user._id, assignedToUsername: user.username } }); res.json({ message: "Atribuído." }); }));
 adminApiRouter.post('/delete-license', ah(async (req, res) => { const { licenseId } = req.body || {}; if (!isObjId(licenseId)) return res.status(400).json({ message: "Licença inválida." }); await licensesCollection.deleteOne({ _id: new ObjectId(licenseId) }); res.json({ message: "Deletado." }); }));
 adminApiRouter.post('/update-plan-details', ah(async (req, res) => {
-    const { id, name, price, days, accounts, games, style, active, features, price_usd } = req.body || {};
+    const { id, name, price, days, accounts, games, style, active, features, price_usd, level } = req.body || {};
     if (!isStr(id, 1, 32) || !/^[a-z0-9_\-]{1,32}$/.test(id) || id === '__proto__' || id === 'constructor' || !isStr(name, 1, 64) || !isStr(style, 1, 32)) return res.status(400).json({ message: "Dados inválidos." });
     const p = parseFloat(price); const pu = parseFloat(price_usd);
     const d = parseInt(days, 10); const a = parseInt(accounts, 10); const g = parseInt(games, 10);
@@ -2823,6 +2837,12 @@ adminApiRouter.post('/update-plan-details', ah(async (req, res) => {
     if (isNaN(d) || d < 0 || d > 3650 || isNaN(a) || a < 1 || a > 100 || isNaN(g) || g < 1 || g > 100) return res.status(400).json({ message: "Valores inválidos." });
     if (features !== undefined && (!Array.isArray(features) || features.length > 20 || !features.every(f => typeof f === 'string' && f.length <= 200))) return res.status(400).json({ message: "Features inválidas." });
     const set = { name, price: p, price_usd: pu, days: d, accounts: a, games: g, style, active: active === true || active === 'true', features: features || [] };
+    // Nível de benefícios (0-5). Ausente = mantém o mapa interno por id.
+    if (level !== undefined && level !== null && level !== '') {
+        const lv = parseInt(level, 10);
+        if (isNaN(lv) || lv < 0 || lv > 5) return res.status(400).json({ message: "Nível inválido." });
+        set.level = lv;
+    }
     await plansCollection.updateOne({ id: id }, { $set: set }, { upsert: true });
     await refreshPlansCache();
     res.json({ message: "OK" });

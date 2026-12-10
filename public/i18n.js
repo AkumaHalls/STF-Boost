@@ -199,6 +199,7 @@
         footerSupport: ['Suporte', 'Support'],
         authDashboard: ['Painel de Controle', 'Dashboard'],
         planFree: ['Gratuito', 'Free'],
+        priceFree: ['Grátis', 'Free'],
         planBasic: ['Basic', 'Basic'],
         planPlus: ['Plus', 'Plus'],
         planPremium: ['Premium', 'Premium'],

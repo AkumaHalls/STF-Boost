@@ -1,170 +1,125 @@
-# Planos e Benefícios — matriz fiel ao código
+# Planos e Benefícios — regra fiel ao código
 
-**Branch:** `feat/steam-qr-login`  
-**Atualizado em:** 2026-12-10  
-**Regra:** estes benefícios saem de `PLAN_BENEFIT_LADDER` e são os mesmos usados na home, na API `/plans` e nos gates reais de `/api/save-settings`.
+**Branch:** `feat/steam-qr-login`
+**Atualizado em:** 2026-12-10
 
----
+Este documento descreve como a lista de benefícios é montada hoje. A regra central:
 
-## Benefícios base (todos os planos)
-
-- Boost de horas na nuvem 24/7.
-- Conexão da conta Steam por **QR Code**, login e **2FA**.
-- **Token de sessão criptografado**; a senha não é guardada no novo fluxo.
-- **Retomada automática após reinício do servidor** para contas marcadas como ativas.
-- Painel para adicionar jogos, iniciar/parar e acompanhar status.
-
-Observação importante: a Steam conta no máximo **32 jogos** como “em uso” ao mesmo tempo. Por isso nenhum plano anuncia 33 jogos.
+> **Duração, contas e jogos vêm SEMPRE do documento do plano no banco** (`days`, `accounts`, `games`).
+> **Os recursos vêm do nível de gates** (`PLAN_LEVELS` / campo `level` do plano).
+> Nada é fixo no HTML. Nome do plano também vem do banco.
 
 ---
 
-## Grátis
+## Por que isso importa
 
-**Limites:** 1 conta Steam · 1 jogo por vez · 50 horas renováveis
+Antes a lista de benefícios era um texto fixo por plano. Isso gerava três erros:
 
-**Benefícios:**
+1. plano sazonal com dias personalizados aparecia com os dias “padrão”;
+2. linha duplicada de duração/contas/jogos (a antiga + a nova);
+3. plano criado no painel admin (ex.: o de R$ 480) perdia o nome ou caía em “Basic”.
 
-- 50 horas renováveis
-- 1 conta Steam
-- 1 jogo por vez
-- Conexão por QR Code, login e 2FA
-- Token de sessão criptografado
-- Retomada automática após reinício do servidor
-
-**Não inclui:** pausa/retomada ao fechar jogo, Auto Stop, Aceitar amigos, Card Farmer, aparência, título no jogo, mensagem automática ou ocultar atividade.
+Agora só existe uma fonte: o documento do plano.
 
 ---
 
-## Basic
+## Como a lista é montada
 
-**Limites:** 30 dias · 2 contas Steam · 6 jogos simultâneos
+Para planos conhecidos (`free`, `basic`, `plus`, `premium`, `ultimate`, `lifetime`, `halloween`, `christmas`, `newyear`, `custom`):
 
-**Benefícios:**
+1. **Duração** — `days > 0` → “X dias de acesso”; `days = 0` e `price > 0` → “Acesso vitalício”; `days = 0` e `price = 0` → “50 horas grátis, renováveis 1x por semana”.
+2. **Contas** — “X conta(s) Steam” a partir de `accounts`.
+3. **Jogos** — “1 jogo por vez” quando `games = 1`; senão “X jogos simultâneos”, com “(máximo da Steam)” em 32.
+4. **Recursos do nível** — soma dos níveis 0 até o nível do plano:
+   - nível 0: QR Code/login/2FA, token criptografado, retomada após reinício do servidor;
+   - nível 1: pausa ao jogar/retoma ao fechar, Auto Stop;
+   - nível 2: aceitar amigos automático, Card Farmer, retomar farm quando as cartas acabam;
+   - nível 3: título no jogo, mensagem de ausência, status Steam, modo Steam, ocultar atividade recente.
+5. **Extras do admin** — linhas escritas manualmente no painel são preservadas no fim.
+6. **Linhas numéricas antigas do banco são descartadas** para não duplicar.
 
-- Tudo do plano Grátis
-- 30 dias de acesso
-- 2 contas Steam
-- 6 jogos simultâneos
-- Pausa ao jogar e retoma quando você fechar o jogo
-- Parada automática após X horas farmadas
-
----
-
-## Plus
-
-**Limites:** 30 dias · 4 contas Steam · 12 jogos simultâneos
-
-**Benefícios:**
-
-- Tudo do plano Basic
-- 30 dias de acesso
-- 4 contas Steam
-- 12 jogos simultâneos
-- Aceitar amigos automaticamente
-- Farm de cartas com até 32 jogos
-- Retomar farm normal quando as cartas acabarem
+Plano `custom` mostra “Duração/Contas/Jogos configuráveis”.
 
 ---
 
-## Premium
+## Níveis atuais
 
-**Limites:** 30 dias · 6 contas Steam · 24 jogos simultâneos
+| Plano | Nível | Duração | Contas | Jogos |
+|---|---|---|---|---|
+| Gratuito | 0 | 50h renováveis (1x/semana) | 1 | 1 |
+| Basic | 1 | conforme `days` do plano (padrão 30) | 2 | 6 |
+| Plus | 2 | idem (padrão 30) | 4 | 12 |
+| Premium | 3 | idem (padrão 30) | 6 | 24 |
+| Ultimate | 4 | idem (padrão 30) | 10 | 32 |
+| Vitalício | 5 | `days = 0` e preço > 0 → vitalício | 10 | 32 |
+| Halloween | 3 | conforme `days` (padrão 45) | 8 | 32 |
+| Natal | 4 | conforme `days` (padrão 365) | 10 | 32 |
+| Ano Novo | 4 | conforme `days` (padrão 30) | 10 | 32 |
+| Personalizado | 1 | configurável | configurável | configurável |
 
-**Benefícios:**
-
-- Tudo do plano Plus
-- 30 dias de acesso
-- 6 contas Steam
-- 24 jogos simultâneos
-- Título personalizado no jogo
-- Mensagem automática de ausência
-- Status da Steam: Online, Ausente ou Invisível
-- Modo Steam: Normal, Big Picture, Celular ou Web
-- Ocultar atividade recente (preenche os 3 últimos jogos)
-
----
-
-## Ultimate
-
-**Limites:** 30 dias · 10 contas Steam · 32 jogos simultâneos
-
-**Benefícios:**
-
-- Tudo do plano Premium
-- 30 dias de acesso
-- 10 contas Steam
-- 32 jogos simultâneos (máximo da Steam)
+**Importante:** os dias de Natal, Ano Novo e Halloween são editáveis no admin e a home passa a mostrar exatamente o valor salvo. Nenhum dia é forçado pelo código.
 
 ---
 
-## Vitalício
+## Planos criados no painel admin (ex.: R$ 480)
 
-**Limites:** acesso vitalício · 10 contas Steam · 32 jogos simultâneos
+O plano mais caro da loja foi criado pelo admin, então o ID dele não está no mapa interno. Duas consequências:
 
-**Benefícios:**
+- **Nome e benefícios do banco são preservados** — nada é renomeado nem regravado.
+- O nível de benefícios precisa ser informado, senão os usuários ficam no nível 0.
 
-- Tudo do plano Premium
-- Acesso vitalício
-- 10 contas Steam
-- 32 jogos simultâneos (máximo da Steam)
+No modal **Gestão de Planos → Nível de Benefícios (0-5)** escolha o nível correto.
+Ao salvar, o backend grava `level` no documento do plano e o cache passa a usar esse nível para:
+
+- montar a lista de benefícios;
+- liberar/bloquear os recursos em `/api/save-settings` e no worker.
+
+Se um plano ficar sem nível, o servidor registra um aviso no log:
+
+```text
+[PLANS] Plano "xxx" (Nome) não tem nível definido; defina 0-5 no painel admin...
+```
 
 ---
 
-## Planos promocionais
+## Correspondência recurso → plano
 
-| Plano | Nível de benefícios | Limites |
+| Recurso | Campo | Nível mínimo |
 |---|---|---|
-| Halloween | Tudo do Premium | 45 dias · 8 contas · 32 jogos |
-| Natal | Tudo do Premium | 365 dias · 10 contas · 32 jogos |
-| Ano Novo | Tudo do Premium | 30 dias · 10 contas · 32 jogos |
-
----
-
-## Personalizado
-
-**Nível de benefícios:** Basic
-
-**Limites:** configuráveis no checkout.
-
-**Benefícios:**
-
-- Duração configurável
-- Contas configuráveis
-- Jogos configuráveis
-- Tudo do plano Basic
-
----
-
-## Como isso fica fiel ao código
-
-| Recurso | Plano que libera |
-|---|---|
-| QR Code, login e 2FA | Todos |
-| Token criptografado | Todos |
-| Retomada após reinício do servidor | Todos |
-| Pausa/retomada ao fechar jogo (`autoRelogin`) | Basic ou superior |
-| Parada automática (`autoStop`) | Basic ou superior |
-| Aceitar amigos (`autoAcceptFriends`) | Plus ou superior |
-| Farm de cartas (`cardFarmer`) | Plus ou superior |
-| Retomar farm após cartas (`resumeAfterCards`) | Plus ou superior |
-| Título no jogo (`customInGameTitle`) | Premium ou superior |
-| Mensagem automática (`customAwayMessage`) | Premium ou superior |
-| Status/modo Steam (`personaState`, `uiMode`) | Premium ou superior |
-| Ocultar atividade recente (`hideRecentActivity`) | Premium ou superior |
+| Pausa ao jogar / retoma | `autoRelogin` | 1 |
+| Auto Stop | `autoStop` | 1 |
+| Aceitar amigos automático | `autoAcceptFriends` | 2 |
+| Card Farmer | `cardFarmer` | 2 |
+| Retomar farm após cartas | `resumeAfterCards` | 2 |
+| Título no jogo | `customInGameTitle` / `customTitleEnabled` | 3 |
+| Mensagem de ausência | `customAwayMessage` / `customAwayEnabled` | 3 |
+| Status Steam | `personaState` | 3 |
+| Modo Steam | `uiMode` | 3 |
+| Ocultar atividade recente | `hideRecentActivity` | 3 |
+| Invisível (legado) | `appearOffline` | 3 |
 
 ---
 
 ## Home em dois idiomas
 
-A página inicial agora funciona em **pt-BR** e **English**.
+- Idioma inicial por GeoIP: Brasil → `pt-BR`; fora → `en`.
+- Sobrescrita: `?lang=pt-BR`, `?lang=en`, cookie `stf.locale` ou seletor no menu.
+- Cartões de plano são renderizados no servidor já no idioma detectado.
+- **Nome do plano:** o banco manda. Só é traduzido quando ainda é o nome padrão (ex.: `Natal` → `Christmas`). Se o admin renomeou, o nome é exibido como está nos dois idiomas.
+- Benefícios: versão `pt` e `en` geradas do mesmo plano; extras escritos pelo admin aparecem nos dois idiomas no idioma original.
 
-- Idioma inicial detectado pelo país da conexão (GeoIP).
-- Brasil → pt-BR.
-- Fora do Brasil → English.
-| Forma de sobrescrever | Como |
-|---|---|
-| Query | `/?lang=pt-BR` ou `/?lang=en` |
-| Cookie | `stf.locale=pt-BR` ou `stf.locale=en` |
-| Seletor na home | dropdown “Idioma” no menu |
+---
 
-Ao trocar o idioma, a preferência é salva e a home recarrega já servida no idioma correto.
+## Verificação
+
+```bash
+node test/check-inline-js.js
+node --test test/*.test.js
+```
+
+Cobertura específica em `test/settings-plans.test.js`:
+
+- plano sazonal com dias/contas/jogos próprios não é sobrescrito;
+- nenhuma linha numérica antiga é duplicada;
+- plano criado no admin mantém nome e benefícios;
+- ao definir `level`, os recursos corretos aparecem.

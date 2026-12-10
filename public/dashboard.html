@@ -493,6 +493,7 @@
             let currentlyEditingGamesFor = null;
             let currentlyEditingSettingsFor = null;
             let currentUserPlan = 'free';
+            let currentUserPlanLevel = 0;
             let currentUserGameLimit = 1; 
             let currentUserOwnedGames = [];
 
@@ -585,12 +586,13 @@
                     const data = await res.json();
                     
                     if (data.country) window.STF_I18N.setCountry(data.country);
-                    const planName = data.plan.charAt(0).toUpperCase() + data.plan.slice(1);
+                    const planName = data.planName || (data.plan.charAt(0).toUpperCase() + data.plan.slice(1));
                     if(sidebarUser) sidebarUser.textContent = t('welcome', { name: data.username });
                     if(sidebarPlan) sidebarPlan.textContent = t('plan', { plan: planName });
                     
                     if (currentUserPlan !== data.plan) applyThemeEffects(data.plan);
                     currentUserPlan = data.plan;
+                    currentUserPlanLevel = Number.isInteger(data.planLevel) ? data.planLevel : 0;
                     currentUserGameLimit = data.gameLimit; 
 
                     // ATUALIZAÇÃO DO IP
@@ -1151,9 +1153,9 @@
                 settingsModal.classList.remove('is-open');
                 currentlyEditingSettingsFor = null;
             };
-            const isPremiumPlan = () => ['premium', 'ultimate', 'lifetime', 'halloween', 'christmas', 'newyear'].includes(currentUserPlan);
-            const isPlusPlan = () => isPremiumPlan() || currentUserPlan === 'plus';
-            const isBasicPlan = () => currentUserPlan !== 'free';
+            const isPremiumPlan = () => currentUserPlanLevel >= 3;
+            const isPlusPlan = () => currentUserPlanLevel >= 2;
+            const isBasicPlan = () => currentUserPlanLevel >= 1;
 
             function setSettingLocked(cardId, locked) {
                 const card = document.getElementById(cardId);

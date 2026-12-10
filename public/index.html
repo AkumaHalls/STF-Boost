@@ -363,11 +363,6 @@
                 });
             }
             document.addEventListener('stf:languagechange', () => window.STF_I18N.apply());
-            const planNameKeys = {
-                free: 'planFree', basic: 'planBasic', plus: 'planPlus', premium: 'planPremium',
-                ultimate: 'planUltimate', lifetime: 'planLifetime', halloween: 'planHalloween',
-                christmas: 'planChristmas', newyear: 'planNewYear', custom: 'planCustom'
-            };
             const authButtons = document.getElementById('header-auth-buttons');
             if (authButtons) {
                 fetch('/api/auth-status').then(res => res.json()).then(data => {
@@ -417,7 +412,7 @@
 
                         const planPrice = (typeof p.price === 'number' && isFinite(p.price)) ? p.price : 0;
                         const isEn = window.STF_I18N.getLocale() === 'en';
-                        const priceDisplay = planPrice === 0 ? t('planFree') : `R$ ${planPrice.toFixed(2).replace('.',',')}`;
+                        const priceDisplay = planPrice === 0 ? t('priceFree') : `R$ ${planPrice.toFixed(2).replace('.',',')}`;
                         const periodDisplay = planPrice === 0 ? '' : (p.days > 0 ? t('planPeriodMonth') : `<span class="text-xs align-top">${escapeHtml(t('planPeriodOnce'))}</span>`);
                         const buttonText = planPrice === 0 ? t('planCtaFree') : (p.days === 0 ? t('planCtaLifetime') : t('planCtaSubscribe'));
                         const buttonLink = planPrice === 0 ? '/register' : `/checkout?plan=${safeId}`;
@@ -436,7 +431,7 @@
                         const cardHtml = `
                             <div class="${highlightClass} p-6 rounded-xl flex flex-col h-full relative">
                                 ${badge}
-                                <h3 class="text-2xl font-bold text-center mb-2 ${titleColor} tech-font mt-2">${escapeHtml(t(planNameKeys[p.id] || 'planBasic'))}</h3>
+                                <h3 class="text-2xl font-bold text-center mb-2 ${titleColor} tech-font mt-2">${escapeHtml((isEn && p.nameEn) ? p.nameEn : (p.name || ''))}</h3>
                                 <div class="text-center my-6">
                                     <span class="text-4xl font-bold text-white">${priceDisplay}</span>
                                     <span class="text-gray-400 font-medium">${periodDisplay}</span>
